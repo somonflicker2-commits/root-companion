@@ -27,7 +27,7 @@ import {
   getPlotSpriteSrc,
   getRelicSpriteSrc,
   getTokenSpriteSrc,
-  getVagabondCardSrc,
+  getVagabondPortraitSrc,
 } from '../icons';
 
 function PieceMini({ src, alt, size = 20 }: { src: string; alt: string; size?: number }): ReactElement {
@@ -161,13 +161,15 @@ function VagabondBoard({
   const role = VAGABOND_ROLES[v.role];
   return (
     <div className="faction-board vagabond-board-layout">
-      <img
-        src={getVagabondCardSrc(v.role)}
-        alt={role.nameRu}
-        width={110}
-        height={152}
-        className="vagabond-role-card-img"
-      />
+      <div className="vagabond-portrait-frame">
+        <img
+          src={getVagabondPortraitSrc(v.role)}
+          alt={role.nameRu}
+          width={132}
+          height={94}
+          className="vagabond-role-card-img"
+        />
+      </div>
       <div className="vagabond-details-col">
         <div className="stat-chips">
           <span>Персонаж: <b>{role.nameRu}</b> ({role.specialNameRu})</span>

@@ -16,7 +16,7 @@ export function getFactionPortraitSrc(faction: FactionId, role?: VagabondRoleId)
   if ((faction === 'vagabond' || faction === 'vagabond2') && role) {
     return `/assets/meeples/${role}.svg`;
   }
-  return `/assets/factions/${faction}.png`;
+  return `/assets/factions/${faction}.svg`;
 }
 
 export function getFactionMeepleSrc(faction: FactionId, role?: VagabondRoleId): string {
@@ -26,35 +26,35 @@ export function getFactionMeepleSrc(faction: FactionId, role?: VagabondRoleId): 
   return `/assets/meeples/${faction}.svg`;
 }
 
-export function getVagabondCardSrc(role: VagabondRoleId): string {
-  return `/assets/characters/${role}_card.png`;
+export function getVagabondPortraitSrc(role: VagabondRoleId): string {
+  return `/assets/characters/${role}.svg`;
 }
 
 export function getVpMarkerSrc(faction: FactionId): string {
-  return `/assets/factions/vp_${faction}.png`;
+  return `/assets/factions/vp_${faction}.svg`;
 }
 
 export function getBuildingSpriteSrc(type: BuildingType): string {
-  return `/assets/pieces/${type}.png`;
+  return `/assets/pieces/${type}.svg`;
 }
 
 export function getTokenSpriteSrc(type: TokenType): string {
-  if (type === 'scorched_earth') return '/assets/items/torch.png';
-  return `/assets/pieces/${type}.png`;
+  if (type === 'scorched_earth') return '/assets/items/torch.svg';
+  return `/assets/pieces/${type}.svg`;
 }
 
 export function getPlotSpriteSrc(plotType: CorvidPlotType | 'hidden', revealed: boolean): string {
-  if (!revealed || plotType === 'hidden') return '/assets/pieces/plot_hidden.png';
-  return `/assets/pieces/plot_${plotType}.png`;
+  if (!revealed || plotType === 'hidden') return '/assets/pieces/plot_hidden.svg';
+  return `/assets/pieces/plot_${plotType}.svg`;
 }
 
 export function getRelicSpriteSrc(relicType: RelicType | 'hidden', revealed: boolean): string {
-  if (!revealed || relicType === 'hidden') return '/assets/pieces/relic_hidden.png';
-  return `/assets/pieces/relic_${relicType}.png`;
+  if (!revealed || relicType === 'hidden') return '/assets/pieces/relic_hidden.svg';
+  return `/assets/pieces/relic_${relicType}.svg`;
 }
 
 export function getItemSpriteSrc(item: ItemType): string {
-  return `/assets/items/${item}.png`;
+  return `/assets/items/${item}.svg`;
 }
 
 export function getSuitSpriteSrc(suit: CardSuit): string {
@@ -162,23 +162,34 @@ export function ItemSprite({
   );
 }
 
+export type UiIconName =
+  | 'book'
+  | 'board'
+  | 'cards'
+  | 'swords'
+  | 'undo'
+  | 'sound_on'
+  | 'sound_off'
+  | 'tv'
+  | 'close'
+  | 'check'
+  | 'search'
+  | 'crown'
+  | 'zoom_in'
+  | 'zoom_out'
+  | 'reset'
+  | 'play'
+  | 'pause'
+  | 'step_back'
+  | 'step_fwd'
+  | 'film'
+  | 'eye';
+
 export function UiIcon({
   name,
   size = 16,
 }: {
-  name:
-    | 'book'
-    | 'board'
-    | 'cards'
-    | 'swords'
-    | 'undo'
-    | 'sound_on'
-    | 'sound_off'
-    | 'tv'
-    | 'close'
-    | 'check'
-    | 'search'
-    | 'crown';
+  name: UiIconName;
   size?: number;
 }): ReactElement {
   const common = {
@@ -282,6 +293,77 @@ export function UiIcon({
       return (
         <svg {...common}>
           <path d="M3 18h18L19 7l-5 4-2-6-2 6-5-4-2 11z" />
+        </svg>
+      );
+    case 'zoom_in':
+      return (
+        <svg {...common}>
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="11" y1="8" x2="11" y2="14" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        </svg>
+      );
+    case 'zoom_out':
+      return (
+        <svg {...common}>
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <line x1="8" y1="11" x2="14" y2="11" />
+        </svg>
+      );
+    case 'reset':
+      return (
+        <svg {...common}>
+          <polyline points="1 4 1 10 7 10" />
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+        </svg>
+      );
+    case 'play':
+      return (
+        <svg {...common}>
+          <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" />
+        </svg>
+      );
+    case 'pause':
+      return (
+        <svg {...common}>
+          <rect x="6" y="4" width="4" height="16" fill="currentColor" />
+          <rect x="14" y="4" width="4" height="16" fill="currentColor" />
+        </svg>
+      );
+    case 'step_back':
+      return (
+        <svg {...common}>
+          <polygon points="19 20 9 12 19 4 19 20" />
+          <line x1="5" y1="19" x2="5" y2="5" />
+        </svg>
+      );
+    case 'step_fwd':
+      return (
+        <svg {...common}>
+          <polygon points="5 4 15 12 5 20 5 4" />
+          <line x1="19" y1="5" x2="19" y2="19" />
+        </svg>
+      );
+    case 'film':
+      return (
+        <svg {...common}>
+          <rect x="2" y="3" width="20" height="18" rx="2" />
+          <line x1="7" y1="3" x2="7" y2="21" />
+          <line x1="17" y1="3" x2="17" y2="21" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <line x1="2" y1="7.5" x2="7" y2="7.5" />
+          <line x1="2" y1="16.5" x2="7" y2="16.5" />
+          <line x1="17" y1="7.5" x2="22" y2="7.5" />
+          <line x1="17" y1="16.5" x2="22" y2="16.5" />
+        </svg>
+      );
+    case 'eye':
+      return (
+        <svg {...common}>
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
         </svg>
       );
   }

@@ -63,6 +63,25 @@ export async function startLanServer(options?: {
       return;
     }
 
+    if (urlObj.pathname === '/api/replays' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ replays: roomManager.replayStore.listReplays() }));
+      return;
+    }
+
+    if (urlObj.pathname.startsWith('/api/replays/') && req.method === 'GET') {
+      const replayId = decodeURIComponent(urlObj.pathname.slice('/api/replays/'.length));
+      const payload = roomManager.replayStore.getReplayForViewer(replayId);
+      if (!payload) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ errorRu: 'Запись партии не найдена.' }));
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(payload));
+      return;
+    }
+
     if (viteMiddleware) {
       viteMiddleware(req, res, () => {
         res.writeHead(404);

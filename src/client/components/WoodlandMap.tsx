@@ -1,4 +1,12 @@
-import type { ReactElement } from 'react';
+import {
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+  type TouchEvent as ReactTouchEvent,
+  type WheelEvent as ReactWheelEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { getClearingRuler } from '../../shared/board-rules';
 import {
   BUILDING_NAMES_RU,
@@ -21,8 +29,10 @@ import {
   getForestVisualPosition,
 } from '../../shared/maps';
 import { computeVisualArrowsForPhysicalMap } from '../../shared/physical-sync';
+import type { ReplayStepAnalysis } from '../../shared/replay';
 import type { ActionChoice, FactionId, GameState } from '../../shared/types';
 import {
+  UiIcon,
   getBuildingSpriteSrc,
   getFactionMeepleSrc,
   getItemSpriteSrc,
@@ -32,6 +42,7 @@ import {
   getTokenSpriteSrc,
   getVpMarkerSrc,
 } from '../icons';
+import { ReplayTacticalOverlay } from './ReplayTacticalOverlay';
 
 interface WoodlandMapProps {
   state: GameState;
@@ -40,11 +51,16 @@ interface WoodlandMapProps {
   onSelectClearing: (clearingId: number | null) => void;
   showPhysicalArrows?: boolean;
   showClearingNumbers?: boolean;
+  replayAnalysis?: ReplayStepAnalysis | null;
+  replayAnimKey?: number;
+  autoFocusClearingId?: number | null;
 }
 
 const VP_TRACK_X_START = 58;
 const VP_TRACK_CELL_W = 74.1;
 const VP_TRACK_Y = 2121;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 4.5;
 
 const TOKEN_RING_OFFSETS: Array<[number, number]> = [
   [-116, -86],
@@ -67,6 +83,17 @@ const WARRIOR_CANDIDATE_OFFSETS: Array<[number, number]> = [
   [54, 78],
   [-54, 78],
 ];
+
+function clampPan(panX: number, panY: number, zoom: number): { x: number; y: number } {
+  const vbW = BOARD_VIEWBOX_W / zoom;
+  const vbH = BOARD_VIEWBOX_H / zoom;
+  const maxX = Math.max(0, BOARD_VIEWBOX_W - vbW);
+  const maxY = Math.max(0, BOARD_VIEWBOX_H - vbH);
+  return {
+    x: Math.max(0, Math.min(maxX, panX)),
+    y: Math.max(0, Math.min(maxY, panY)),
+  };
+}
 
 function pickOpenWarriorOffsets(
   px: number,
@@ -116,9 +143,165 @@ export function WoodlandMap({
   onSelectClearing,
   showPhysicalArrows = false,
   showClearingNumbers = true,
+  replayAnalysis = null,
+  replayAnimKey = 0,
+  autoFocusClearingId = null,
 }: WoodlandMapProps): ReactElement {
   const mapId = state.board.mapId;
   const randomSuits = MAP_META[mapId].randomSuits;
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [zoom, setZoom] = useState<number>(1);
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startPanX: number;
+    startPanY: number;
+    moved: boolean;
+  } | null>(null);
+  const pinchRef = useRef<{ dist: number; startZoom: number } | null>(null);
+
+  useEffect(() => {
+    if (!autoFocusClearingId || zoom <= 1.05) return;
+    const target = getClearingVisualLayout(mapId, autoFocusClearingId);
+    const vbW = BOARD_VIEWBOX_W / zoom;
+    const vbH = BOARD_VIEWBOX_H / zoom;
+    setPan(clampPan(target.px - vbW / 2, target.py - vbH / 2, zoom));
+  }, [autoFocusClearingId, mapId, zoom]);
+
+  const applyZoomAroundBoardPoint = (nextZoomRaw: number, boardX: number, boardY: number) => {
+    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextZoomRaw.toFixed(2))));
+    if (nextZoom <= 1.01) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const curW = BOARD_VIEWBOX_W / zoom;
+    const curH = BOARD_VIEWBOX_H / zoom;
+    const relX = (boardX - pan.x) / curW;
+    const relY = (boardY - pan.y) / curH;
+    const nextW = BOARD_VIEWBOX_W / nextZoom;
+    const nextH = BOARD_VIEWBOX_H / nextZoom;
+    setZoom(nextZoom);
+    setPan(clampPan(boardX - relX * nextW, boardY - relY * nextH, nextZoom));
+  };
+
+  const stepZoom = (factor: number) => {
+    const curW = BOARD_VIEWBOX_W / zoom;
+    const curH = BOARD_VIEWBOX_H / zoom;
+    applyZoomAroundBoardPoint(zoom * factor, pan.x + curW / 2, pan.y + curH / 2);
+  };
+
+  const handleWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey && zoom <= 1.01) return;
+    e.preventDefault();
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const curW = BOARD_VIEWBOX_W / zoom;
+    const curH = BOARD_VIEWBOX_H / zoom;
+    const bx = pan.x + ((e.clientX - rect.left) / rect.width) * curW;
+    const by = pan.y + ((e.clientY - rect.top) / rect.height) * curH;
+    const factor = e.deltaY < 0 ? 1.22 : 1 / 1.22;
+    applyZoomAroundBoardPoint(zoom * factor, bx, by);
+  };
+
+  const handlePointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (zoom <= 1.01 || e.pointerType === 'touch') return;
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPanX: pan.x,
+      startPanY: pan.y,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const d = dragRef.current;
+    if (!d || !d.active || d.pointerId !== e.pointerId) return;
+    const dxPx = e.clientX - d.startClientX;
+    const dyPx = e.clientY - d.startClientY;
+    if (Math.hypot(dxPx, dyPx) > 6) d.moved = true;
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const curW = BOARD_VIEWBOX_W / zoom;
+    const curH = BOARD_VIEWBOX_H / zoom;
+    const nextX = d.startPanX - (dxPx / rect.width) * curW;
+    const nextY = d.startPanY - (dyPx / rect.height) * curH;
+    setPan(clampPan(nextX, nextY, zoom));
+  };
+
+  const handlePointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+      setTimeout(() => {
+        dragRef.current = null;
+      }, 0);
+    }
+  };
+
+  const handleTouchStart = (e: ReactTouchEvent<SVGSVGElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+      const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+      pinchRef.current = { dist: Math.hypot(dx, dy) || 1, startZoom: zoom };
+    } else if (e.touches.length === 1 && zoom > 1.01) {
+      dragRef.current = {
+        active: true,
+        pointerId: -1,
+        startClientX: e.touches[0]!.clientX,
+        startClientY: e.touches[0]!.clientY,
+        startPanX: pan.x,
+        startPanY: pan.y,
+        moved: false,
+      };
+    }
+  };
+
+  const handleTouchMove = (e: ReactTouchEvent<SVGSVGElement>) => {
+    if (e.touches.length === 2 && pinchRef.current) {
+      e.preventDefault();
+      const dx = e.touches[0]!.clientX - e.touches[1]!.clientX;
+      const dy = e.touches[0]!.clientY - e.touches[1]!.clientY;
+      const ratio = Math.hypot(dx, dy) / pinchRef.current.dist;
+      const curW = BOARD_VIEWBOX_W / zoom;
+      const curH = BOARD_VIEWBOX_H / zoom;
+      applyZoomAroundBoardPoint(
+        pinchRef.current.startZoom * ratio,
+        pan.x + curW / 2,
+        pan.y + curH / 2,
+      );
+    } else if (e.touches.length === 1 && dragRef.current && zoom > 1.01) {
+      e.preventDefault();
+      const dxPx = e.touches[0]!.clientX - dragRef.current.startClientX;
+      const dyPx = e.touches[0]!.clientY - dragRef.current.startClientY;
+      if (Math.hypot(dxPx, dyPx) > 6) dragRef.current.moved = true;
+      const rect = svgRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const curW = BOARD_VIEWBOX_W / zoom;
+      const curH = BOARD_VIEWBOX_H / zoom;
+      setPan(
+        clampPan(
+          dragRef.current.startPanX - (dxPx / rect.width) * curW,
+          dragRef.current.startPanY - (dyPx / rect.height) * curH,
+          zoom,
+        ),
+      );
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchRef.current = null;
+    setTimeout(() => {
+      dragRef.current = null;
+    }, 0);
+  };
 
   const legalClearingIds = new Set<number>();
   for (const a of actions) {
@@ -143,16 +326,62 @@ export function WoodlandMap({
     playersByScore.set(clamped, bucket);
   }
 
+  const vbW = BOARD_VIEWBOX_W / zoom;
+  const vbH = BOARD_VIEWBOX_H / zoom;
+
   return (
-    <div className="map-board-wrap">
+    <div className="map-board-wrap" onWheel={handleWheel}>
+      <div className="map-zoom-controls" aria-label="Масштаб карты">
+        <button
+          type="button"
+          className="map-zoom-btn"
+          title="Приблизить карту"
+          aria-label="Приблизить карту"
+          disabled={zoom >= MAX_ZOOM}
+          onClick={() => stepZoom(1.35)}
+        >
+          <UiIcon name="zoom_in" size={15} />
+        </button>
+        <span className="map-zoom-readout">{zoom.toFixed(1)}×</span>
+        <button
+          type="button"
+          className="map-zoom-btn"
+          title="Отдалить карту"
+          aria-label="Отдалить карту"
+          disabled={zoom <= MIN_ZOOM}
+          onClick={() => stepZoom(1 / 1.35)}
+        >
+          <UiIcon name="zoom_out" size={15} />
+        </button>
+        {zoom > 1.01 && (
+          <button
+            type="button"
+            className="map-zoom-btn reset"
+            title="Сбросить масштаб 1:1"
+            onClick={() => {
+              setZoom(1);
+              setPan({ x: 0, y: 0 });
+            }}
+          >
+            1:1
+          </button>
+        )}
+      </div>
+
       <svg
-        viewBox={`0 0 ${BOARD_VIEWBOX_W} ${BOARD_VIEWBOX_H}`}
-        className="woodland-board-svg"
+        ref={svgRef}
+        viewBox={`${pan.x.toFixed(1)} ${pan.y.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`}
+        className={zoom > 1.01 ? 'woodland-board-svg is-zoomed' : 'woodland-board-svg'}
         role="img"
         aria-label={`Игровое поле Root — ${MAP_META[mapId].nameRu}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
         <defs>
-          {/* Die-cut cardboard token/building filter: ink rim + 3.5px cardboard thickness + tabletop shadow */}
           <filter id="cardboard-chit" x="-28%" y="-25%" width="156%" height="165%">
             <feMorphology in="SourceAlpha" operator="dilate" radius="1.8" result="rimAlpha" />
             <feFlood floodColor="#1E1A17" result="rimInk" />
@@ -175,7 +404,6 @@ export function WoodlandMap({
             </feMerge>
           </filter>
 
-          {/* Screen-printed 3D wooden meeple filter: crisp ink silhouette + extruded wood base + cast shadow */}
           <filter id="meeple-wood" x="-35%" y="-30%" width="170%" height="175%">
             <feMorphology in="SourceAlpha" operator="dilate" radius="2.6" result="outlineAlpha" />
             <feFlood floodColor="#1C1714" result="woodInk" />
@@ -211,9 +439,9 @@ export function WoodlandMap({
           </marker>
         </defs>
 
-        {/* Layer 0: Official 2D Kyle Ferrin Illustrated Board */}
+        {/* Layer 0: Official Ultra-HD 3479×3189 2D Kyle Ferrin Illustrated Board */}
         <image
-          href={`/assets/maps/${mapId}.jpg`}
+          href={`/assets/maps/${mapId}.webp`}
           x={0}
           y={0}
           width={BOARD_VIEWBOX_W}
@@ -221,7 +449,7 @@ export function WoodlandMap({
           preserveAspectRatio="none"
         />
 
-        {/* Layer 1: Craftable Item Chits sitting directly inside the Printed Top Supply Grid */}
+        {/* Layer 1: Pure Vector Item Chits in the Board's Printed Top Supply Grid */}
         <g className="board-item-supply-layer">
           {ITEM_SUPPLY_SLOTS_ORDER.map((slot) => {
             const available = state.itemSupply[slot.item] ?? 0;
@@ -243,7 +471,7 @@ export function WoodlandMap({
           })}
         </g>
 
-        {/* Layer 2: Mountain Closed Rubble Barriers on Excavated Passes */}
+        {/* Layer 2: Mountain Closed Rubble Barriers */}
         {mapId === 'mountain' &&
           state.board.paths
             .filter((p) => p.closed)
@@ -278,7 +506,7 @@ export function WoodlandMap({
               );
             })}
 
-        {/* Layer 3: Forests (Real Wooden Vagabond Pawns & Hidden Forest Relics) */}
+        {/* Layer 3: Forests (Wooden Vagabond Pawns & Vector Relics) */}
         {Object.values(state.board.forests).map((f) => {
           const [fx, fy] = getForestVisualPosition(mapId, f.id);
           const vagsInForest = (['vagabond', 'vagabond2'] as const).filter((vf) => {
@@ -342,7 +570,7 @@ export function WoodlandMap({
           );
         })}
 
-        {/* Layer 4: Clearings — Suit Discs, Square Buildings in Exact Gates, Tokens, Landmarks, Wooden Meeples */}
+        {/* Layer 4: Clearings — Vector Buildings, Tokens, Landmarks & Wooden Meeples */}
         {clearings.map((c) => {
           const layout = getClearingVisualLayout(mapId, c.id);
           const isSelected = selectedClearingId === c.id;
@@ -424,15 +652,25 @@ export function WoodlandMap({
             });
           }
 
+          const occupiedGates = layout.gates.filter((_, idx) => Boolean(c.buildings[idx]));
+          const openOffsets = pickOpenWarriorOffsets(
+            layout.px,
+            layout.py,
+            occupiedGates,
+            Math.min(6, warriorGroups.length),
+          );
+
           return (
             <g
               key={c.id}
               className="board-clearing-group"
-              onClick={() => onSelectClearing(isSelected ? null : c.id)}
+              onClick={() => {
+                if (dragRef.current?.moved) return;
+                onSelectClearing(isSelected ? null : c.id);
+              }}
             >
               <title>{`Поляна №${c.id} «${c.nameRu}» (${SUIT_NAMES_RU[c.suit]}) · Правит: ${rulerInfo.ruler ? FACTIONS[rulerInfo.ruler].nameRu : 'Никто'}`}</title>
 
-              {/* Clickable Clearing Ring & Legal Target Highlight */}
               <circle
                 cx={layout.px}
                 cy={layout.py}
@@ -451,7 +689,6 @@ export function WoodlandMap({
                 strokeDasharray={isLegalTarget && !isSelected ? '18 11' : undefined}
               />
 
-              {/* Random-Suit Round Die-Cut Cardboard Clearing Marker (Winter, Lake, Mountain — § A.1) */}
               {randomSuits && (
                 <g
                   transform={`translate(${layout.px + (layout.suitMarkerOffset?.[0] ?? 115)}, ${layout.py + (layout.suitMarkerOffset?.[1] ?? -45)})`}
@@ -474,7 +711,6 @@ export function WoodlandMap({
                 </g>
               )}
 
-              {/* Die-Cut Square Cardboard Buildings placed directly inside the exact printed white slots (`gates`) */}
               {layout.gates.map(([gx, gy], slotIdx) => {
                 const b = c.buildings[slotIdx];
                 if (!b) return null;
@@ -497,7 +733,6 @@ export function WoodlandMap({
                 );
               })}
 
-              {/* Landmarks: Lake Wooden Ferry & Mountain Pass Tower */}
               {state.board.ferryClearingId === c.id && (
                 <g
                   transform={`translate(${layout.portPos?.[0] ?? layout.px + 120}, ${layout.portPos?.[1] ?? layout.py + 90})`}
@@ -518,7 +753,6 @@ export function WoodlandMap({
                 </g>
               )}
 
-              {/* Die-Cut Round Cardboard Tokens, Plots & Relics */}
               {tokenStacks.slice(0, 8).map((tok, tIdx) => {
                 const [ox, oy] = TOKEN_RING_OFFSETS[tIdx]!;
                 return (
@@ -548,17 +782,8 @@ export function WoodlandMap({
                 );
               })}
 
-              {/* Real Screen-Printed Wooden Meeples standing on Open Clearing Ground */}
-              {(() => {
-                const occupiedGates = layout.gates.filter((_, idx) => Boolean(c.buildings[idx]));
-                const openOffsets = pickOpenWarriorOffsets(
-                  layout.px,
-                  layout.py,
-                  occupiedGates,
-                  Math.min(6, warriorGroups.length),
-                );
-                return warriorGroups.slice(0, 6).map((wg, wIdx) => {
-                  const [wx, wy] = openOffsets[wIdx]!;
+              {warriorGroups.slice(0, 6).map((wg, wIdx) => {
+                const [wx, wy] = openOffsets[wIdx]!;
                 const role =
                   wg.faction === 'vagabond' || wg.faction === 'vagabond2'
                     ? state.factions[wg.faction]?.role
@@ -618,10 +843,8 @@ export function WoodlandMap({
                     )}
                   </g>
                 );
-              });
-              })()}
+              })}
 
-              {/* Compact Rulebook Clearing Reference Pill (№1..№12 + Ruler Spine) */}
               {showClearingNumbers && (
                 <g transform={`translate(${layout.px}, ${layout.py - 148})`}>
                   <rect
@@ -662,7 +885,7 @@ export function WoodlandMap({
           );
         })}
 
-        {/* Layer 5: Curved Rulebook Movement Arrows for Physical Board Sync */}
+        {/* Layer 5: Physical Board Movement Arrows */}
         {arrows.map((arr) => {
           const fromL = getClearingVisualLayout(mapId, arr.fromClearingId);
           const toL = getClearingVisualLayout(mapId, arr.toClearingId);
@@ -718,7 +941,7 @@ export function WoodlandMap({
           );
         })}
 
-        {/* Layer 6: Real Faction Cardboard VP Markers on the Printed 0..30 Score Track */}
+        {/* Layer 6: Vector Faction VP Markers on the Printed 0..30 Score Track */}
         <g className="board-vp-track-layer">
           {Array.from(playersByScore.entries()).map(([score, factionsAtScore]) => {
             const cellX = VP_TRACK_X_START + (score + 0.5) * VP_TRACK_CELL_W;
@@ -740,6 +963,11 @@ export function WoodlandMap({
             ));
           })}
         </g>
+
+        {/* Layer 7: CS2 / Valorant Tactical Replay Animated Overlay */}
+        {replayAnalysis && (
+          <ReplayTacticalOverlay analysis={replayAnalysis} animKey={replayAnimKey} />
+        )}
       </svg>
     </div>
   );

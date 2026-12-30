@@ -2,6 +2,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import type { FactionId } from '../shared/types';
 import { HomeEntryView, RoomLobbyView } from './components/LobbyView';
 import { PlayerGameScreen } from './components/PlayerGameScreen';
+import { ReplayTheaterView } from './components/ReplayTheaterView';
 import { RulesModal } from './components/RulesModal';
 import { TableTvView } from './components/TableTvView';
 import { useRoomConnection } from './useRoomConnection';
@@ -10,6 +11,9 @@ export function App(): ReactElement {
   const isTableTvRoute =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/table');
 
+  const [replaysOpen, setReplaysOpen] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.location.pathname.startsWith('/replays'),
+  );
   const [rulesOpen, setRulesOpen] = useState(false);
   const [rulesFaction, setRulesFaction] = useState<FactionId | null>(null);
   const [offlineBanner, setOfflineBanner] = useState(false);
@@ -20,7 +24,6 @@ export function App(): ReactElement {
     document.documentElement.dataset.theme = 'parchment';
   }, []);
 
-  // Debounced offline banner (>= 3s disconnected only, zero transient flicker)
   useEffect(() => {
     if (conn.connected) {
       setOfflineBanner(false);
@@ -32,6 +35,21 @@ export function App(): ReactElement {
 
   if (isTableTvRoute) {
     return <TableTvView />;
+  }
+
+  const openReplays = () => {
+    setReplaysOpen(true);
+  };
+
+  const closeReplays = () => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/replays')) {
+      window.history.replaceState(null, '', '/');
+    }
+    setReplaysOpen(false);
+  };
+
+  if (replaysOpen) {
+    return <ReplayTheaterView onExitToHome={closeReplays} />;
   }
 
   const openRules = (faction?: FactionId | null) => {
@@ -55,6 +73,7 @@ export function App(): ReactElement {
           errorRu={conn.errorRu}
           onSend={conn.send}
           onOpenRules={() => openRules(null)}
+          onOpenReplays={openReplays}
         />
       ) : conn.gameState.status === 'lobby' ? (
         <RoomLobbyView
@@ -65,6 +84,7 @@ export function App(): ReactElement {
           onSend={conn.send}
           onLeave={conn.leaveRoomLocal}
           onOpenRules={() => openRules(null)}
+          onOpenReplays={openReplays}
         />
       ) : (
         <PlayerGameScreen
@@ -75,6 +95,7 @@ export function App(): ReactElement {
           errorRu={conn.errorRu}
           onSend={conn.send}
           onOpenRules={openRules}
+          onOpenReplays={openReplays}
           onLeave={conn.leaveRoomLocal}
         />
       )}

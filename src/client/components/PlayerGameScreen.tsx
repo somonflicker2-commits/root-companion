@@ -26,6 +26,7 @@ export function PlayerGameScreen({
   errorRu,
   onSend,
   onOpenRules,
+  onOpenReplays,
   onLeave,
 }: {
   state: GameState;
@@ -35,6 +36,7 @@ export function PlayerGameScreen({
   errorRu: string | null;
   onSend: (msg: ClientMessage) => void;
   onOpenRules: (faction?: FactionId | null) => void;
+  onOpenReplays: () => void;
   onLeave: () => void;
 }): ReactElement {
   const mySeat = state.players.find((p) => p.playerId === yourPlayerId);
@@ -92,7 +94,7 @@ export function PlayerGameScreen({
             ‹
           </button>
           <img
-            src="/assets/ui/logo.png"
+            src="/assets/ui/logo.svg"
             alt="Root"
             width={74}
             height={30}
@@ -270,9 +272,15 @@ export function PlayerGameScreen({
 
       {state.status === 'finished' && (
         <section className="rulebook-box victory-banner">
-          <div className="row-inline">
-            <UiIcon name="crown" size={24} />
-            <h2>Победа в Лесной войне</h2>
+          <div className="rule-card-head">
+            <div className="row-inline">
+              <UiIcon name="crown" size={24} />
+              <h2>Победа в Лесной войне</h2>
+            </div>
+            <button type="button" className="primary-cta compact" onClick={onOpenReplays}>
+              <UiIcon name="film" size={15} />
+              <span>Смотреть реплей партии</span>
+            </button>
           </div>
           <p>{state.victoryReasonRu}</p>
         </section>

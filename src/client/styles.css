@@ -1891,3 +1891,332 @@ button.root-card:hover {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Vector Map Pan & Zoom Controls */
+.map-board-wrap {
+  position: relative;
+}
+
+.woodland-board-svg.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.woodland-board-svg.is-zoomed:active {
+  cursor: grabbing;
+}
+
+.map-zoom-controls {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(250, 245, 232, 0.95);
+  border: 1.75px solid var(--ink-border);
+  border-radius: 4px;
+  box-shadow: 0 3px 10px rgba(18, 13, 9, 0.35);
+}
+
+.map-zoom-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  background: var(--bg-vellum-warm);
+  border: 1.25px solid var(--ink-border);
+  border-radius: 3px;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.map-zoom-readout {
+  min-width: 38px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+/* Pure Vector Vagabond Character Portrait Frame */
+.vagabond-portrait-frame {
+  padding: 4px;
+  background: var(--bg-vellum-warm);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.vagabond-portrait-frame .vagabond-role-card-img {
+  display: block;
+  width: 132px;
+  height: auto;
+  border: 1px solid var(--ink-border);
+  border-radius: 3px;
+}
+
+/* CS2 / Valorant Tactical Match Archive & Replay Theater */
+.replays-archive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+}
+
+.replay-archive-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-vellum-warm);
+  border: 1.75px solid var(--ink-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.replay-map-thumb {
+  width: 100%;
+  height: 158px;
+  object-fit: cover;
+  border-bottom: 1.5px solid var(--ink-border);
+}
+
+.replay-card-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.replay-roster-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.replay-player-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: var(--bg-vellum);
+  border: 1.25px solid var(--ink-border);
+  border-left: 5px solid var(--f-color, var(--ink-border));
+  border-radius: 3px;
+  font-size: 12.5px;
+}
+
+.replay-player-tag.winner {
+  background: #fff9e6;
+  outline: 1.5px solid var(--gold-ochre);
+}
+
+.tactical-timeline-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.timeline-track-wrap {
+  padding: 16px 8px 6px;
+}
+
+.timeline-rail {
+  position: relative;
+  height: 12px;
+  background: var(--bg-vellum-deep);
+  border: 1.5px solid var(--ink-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.timeline-progress-fill {
+  height: 100%;
+  background: var(--ink);
+  border-radius: 4px 0 0 4px;
+  pointer-events: none;
+}
+
+.timeline-round-tick {
+  position: absolute;
+  top: -19px;
+  transform: translateX(-50%);
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  pointer-events: none;
+}
+
+.timeline-event-pip {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1.75px solid var(--ink-border);
+  border-radius: 2px;
+  background: var(--bg-vellum);
+  transition: transform 140ms var(--ease-snappy);
+}
+
+.timeline-event-pip:hover,
+.timeline-event-pip.is-current {
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.3);
+  z-index: 3;
+}
+
+.timeline-event-pip.pip-battle {
+  background: var(--crimson);
+}
+
+.timeline-event-pip.pip-build,
+.timeline-event-pip.pip-move {
+  background: var(--phase-daylight);
+}
+
+.timeline-event-pip.pip-score,
+.timeline-event-pip.pip-craft,
+.timeline-event-pip.pip-victory {
+  background: var(--gold-ochre);
+}
+
+.timeline-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.replay-play-btn {
+  min-width: 92px;
+}
+
+.speed-tabs {
+  min-width: 158px;
+}
+
+.tactical-event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.replay-phase-strip {
+  margin: -14px -16px 2px;
+  border-radius: 2px 2px 0 0;
+}
+
+.tactical-step-headline {
+  font-family: var(--font-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.replay-scoreboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.replay-score-row {
+  padding: 7px 9px;
+  background: var(--bg-vellum-warm);
+  border: 1.25px solid var(--ink-border);
+  border-left: 5px solid var(--f-color, var(--ink-border));
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.replay-score-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.xray-hand-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.replay-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.replay-feed-row {
+  display: grid;
+  grid-template-columns: 32px auto 1fr auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  text-align: left;
+  background: #fffdf7;
+  border: 1px solid var(--ink-hairline);
+  border-radius: 3px;
+  font-size: 12.5px;
+}
+
+.replay-feed-row.active {
+  background: var(--bg-vellum-warm);
+  border: 1.5px solid var(--crimson);
+  font-weight: 700;
+}
+
+.feed-idx {
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+}
+
+.feed-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feed-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--ink-border);
+  background: var(--bg-vellum-warm);
+}
+
+.feed-tag.tag-battle {
+  background: var(--crimson-soft);
+  color: var(--crimson);
+}
+
+.feed-tag.tag-score,
+.feed-tag.tag-craft,
+.feed-tag.tag-victory {
+  background: #f9ecd0;
+}
+
+
+/* Above-the-fold Desktop Tactical Replay Stage */
+@media (min-width: 981px) {
+  .replay-grid .map-board-wrap {
+    display: flex;
+    justify-content: center;
+  }
+
+  .replay-grid .woodland-board-svg {
+    max-height: calc(100dvh - 222px);
+    width: auto;
+    max-width: 100%;
+  }
+}

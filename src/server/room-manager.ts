@@ -14,6 +14,7 @@ import { redactGameStateForViewer } from '../shared/redactor';
 import { randomInt } from '../shared/rng';
 import type { FactionId, GameState } from '../shared/types';
 import { buildLanUrls, generateRoomQrSvg } from './network';
+import { ReplayStore } from './replay-store';
 
 interface UndoSnapshot {
   state: GameState;
@@ -43,10 +44,17 @@ export class RoomManager {
   private readonly clients = new Set<ConnectedClient>();
   private readonly port: number;
   private readonly dataDir: string;
+  public readonly replayStore: ReplayStore;
 
-  constructor(port: number, dataDir = path.resolve(process.cwd(), 'data', 'rooms')) {
+  constructor(
+    port: number,
+    dataDir = path.resolve(process.cwd(), 'data', 'rooms'),
+    replayStore?: ReplayStore,
+  ) {
     this.port = port;
     this.dataDir = dataDir;
+    this.replayStore =
+      replayStore ?? new ReplayStore(path.resolve(path.dirname(dataDir), 'replays'));
     fs.mkdirSync(this.dataDir, { recursive: true });
     this.loadSavedRooms();
   }
@@ -293,6 +301,7 @@ export class RoomManager {
       initializeMatchFromLobby(room.state);
       room.undoStack = [];
       room.pendingUndoRequesterId = null;
+      this.replayStore.recordMatchStart(room.state);
       this.persistRoom(room);
       this.broadcastRoom(room);
       return;
@@ -318,6 +327,13 @@ export class RoomManager {
         });
         if (room.undoStack.length > 16) room.undoStack.shift();
         room.pendingUndoRequesterId = null;
+        this.replayStore.recordMatchStep(
+          room.state,
+          seat.faction,
+          seat.name,
+          msg.command,
+          msg.labelRu ?? msg.command.type,
+        );
       }
 
       this.persistRoom(room);
@@ -333,6 +349,7 @@ export class RoomManager {
         const snap = room.undoStack.pop()!;
         room.state = snap.state;
         room.pendingUndoRequesterId = null;
+        this.replayStore.popUndoneStep(room.code);
         this.persistRoom(room);
         this.broadcastRoom(room);
         return;
@@ -342,6 +359,7 @@ export class RoomManager {
         const snap = room.undoStack.pop()!;
         room.state = snap.state;
         room.pendingUndoRequesterId = null;
+        this.replayStore.popUndoneStep(room.code);
         this.persistRoom(room);
         this.broadcastRoom(room);
         return;
@@ -357,6 +375,7 @@ export class RoomManager {
       if (msg.approve && room.undoStack.length > 0) {
         const snap = room.undoStack.pop()!;
         room.state = snap.state;
+        this.replayStore.popUndoneStep(room.code);
       }
       room.pendingUndoRequesterId = null;
       this.persistRoom(room);
@@ -367,6 +386,13 @@ export class RoomManager {
     if (msg.type === 'HOST_CORRECTION') {
       if (!seat.isHost) return;
       applyHostCorrection(room.state, msg.correction);
+      this.replayStore.recordMatchStep(
+        room.state,
+        seat.faction,
+        seat.name,
+        null,
+        'Ручная коррекция стола хостом',
+      );
       this.persistRoom(room);
       this.broadcastRoom(room);
     }

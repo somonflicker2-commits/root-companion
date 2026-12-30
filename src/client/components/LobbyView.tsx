@@ -18,6 +18,7 @@ export function HomeEntryView({
   errorRu,
   onSend,
   onOpenRules,
+  onOpenReplays,
 }: {
   connected: boolean;
   initialRoomCode: string | null;
@@ -25,6 +26,7 @@ export function HomeEntryView({
   errorRu: string | null;
   onSend: (msg: ClientMessage) => void;
   onOpenRules: () => void;
+  onOpenReplays: () => void;
 }): ReactElement {
   const [name, setName] = useState<string>(getStoredNickname);
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode ?? '');
@@ -39,7 +41,7 @@ export function HomeEntryView({
       <div className="rulebook-box entry-sheet">
         <div className="brand-lockup">
           <img
-            src="/assets/ui/logo.png"
+            src="/assets/ui/logo.svg"
             alt="Root — Лесная война"
             width={248}
             height={102}
@@ -112,9 +114,13 @@ export function HomeEntryView({
             <UiIcon name="book" size={16} />
             <span>Законы леса</span>
           </button>
+          <button type="button" className="ghost-btn" onClick={onOpenReplays}>
+            <UiIcon name="film" size={16} />
+            <span>Реплеи партий</span>
+          </button>
           <a className="ghost-btn" href="/table">
             <UiIcon name="tv" size={16} />
-            <span>Экран стола (ПК / ТВ)</span>
+            <span>Экран ТВ</span>
           </a>
         </div>
       </div>
@@ -130,6 +136,7 @@ export function RoomLobbyView({
   onSend,
   onLeave,
   onOpenRules,
+  onOpenReplays,
 }: {
   state: GameState;
   yourPlayerId: string;
@@ -138,6 +145,7 @@ export function RoomLobbyView({
   onSend: (msg: ClientMessage) => void;
   onLeave: () => void;
   onOpenRules: () => void;
+  onOpenReplays: () => void;
 }): ReactElement {
   const me = state.players.find((p) => p.playerId === yourPlayerId);
   const isHost = Boolean(me?.isHost);
@@ -163,7 +171,7 @@ export function RoomLobbyView({
             ‹ Выйти
           </button>
           <img
-            src="/assets/ui/logo.png"
+            src="/assets/ui/logo.svg"
             alt="Root"
             width={82}
             height={34}
@@ -176,6 +184,10 @@ export function RoomLobbyView({
         </div>
 
         <div className="row-inline">
+          <button type="button" className="ghost-btn" onClick={onOpenReplays}>
+            <UiIcon name="film" size={16} />
+            <span>Реплеи</span>
+          </button>
           <a
             className="ghost-btn"
             href={`/table?room=${state.roomCode}`}
@@ -286,12 +298,11 @@ export function RoomLobbyView({
                 onClick={() => setOption({ mapId: mId })}
               >
                 <img
-                  src={`/assets/maps/${mId}.jpg`}
+                  src={`/assets/maps/thumb_${mId}.webp`}
                   alt={MAP_META[mId].nameRu}
                   width={260}
                   height={238}
                   className="map-thumb-img"
-                  loading="lazy"
                 />
                 <div className="map-thumb-meta">
                   <strong>{MAP_META[mId].nameRu}</strong>
@@ -361,8 +372,8 @@ export function RoomLobbyView({
                   <img
                     src={
                       dt === 'exiles'
-                        ? '/assets/ui/card-back-exiles.png'
-                        : '/assets/ui/card-back-standard.png'
+                        ? '/assets/ui/card-back-exiles.svg'
+                        : '/assets/ui/card-back-standard.svg'
                     }
                     alt=""
                     width={36}

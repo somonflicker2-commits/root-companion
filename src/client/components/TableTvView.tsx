@@ -40,7 +40,7 @@ export function TableTvView(): ReactElement {
         <div className="rulebook-box entry-sheet wide">
           <div className="brand-lockup">
             <img
-              src="/assets/ui/logo.png"
+              src="/assets/ui/logo.svg"
               alt="Root — Лесная война"
               width={230}
               height={95}
@@ -127,7 +127,7 @@ export function TableTvView(): ReactElement {
       <header className="game-topbar tv-topbar">
         <div className="row-inline">
           <img
-            src="/assets/ui/logo.png"
+            src="/assets/ui/logo.svg"
             alt="Root"
             width={92}
             height={38}
