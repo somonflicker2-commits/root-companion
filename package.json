@@ -1,0 +1,1 @@
+{"name":"root-companion","private":true,"scripts":{"test":"node --test docs/cats-test.cjs docs/fieldbook-test.cjs docs/guide-test.cjs docs/solo-test.cjs docs/standings-test.cjs docs/tools-test.cjs docs/undo-test.cjs"}}
