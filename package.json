@@ -8,6 +8,7 @@
     "dev": "tsx src/server/index.ts --dev",
     "build": "tsc --noEmit && vite build",
     "start": "tsx src/server/index.ts",
+    "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/create-desktop-shortcut.ps1",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify": "powershell -ExecutionPolicy Bypass -File scripts/verify.ps1"
