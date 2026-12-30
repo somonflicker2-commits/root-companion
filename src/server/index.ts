@@ -160,9 +160,10 @@ export async function startLanServer(options?: {
   };
 }
 
+const resolvedEntry = process.argv[1] ? path.resolve(process.argv[1]).toLowerCase() : '';
 const isMainEntry =
-  process.argv[1] &&
-  path.resolve(process.argv[1]).toLowerCase().endsWith(path.join('src', 'server', 'index.ts').toLowerCase());
+  resolvedEntry.endsWith(path.join('src', 'server', 'index.ts').toLowerCase()) ||
+  resolvedEntry.endsWith(path.join('dist', 'server', 'index.mjs').toLowerCase());
 
 if (isMainEntry) {
   void startLanServer();
