@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMax slice">
+<defs><path id="p" d="M0 0l-11 27 6-2-14 23 10-2-16 24h21v12h8V70h21L9 46l10 2L5 25l6 2Z"/></defs>
+<circle cx="238" cy="43" r="20" fill="#c7e7d8" opacity=".23"/>
+<path fill="#345049" d="M0 110Q54 48 160 102T320 64V180H0Z"/>
+<g fill="#203932"><use href="#p" x="30" y="46"/><use href="#p" x="70" y="64"/><use href="#p" x="129" y="82"/><use href="#p" x="216" y="76"/><use href="#p" x="280" y="39"/><use href="#p" x="303" y="30"/></g>
+<g fill="#132521"><path d="M0 100Q170 174 320 92V180H0Z"/><use href="#p" transform="translate(0 10) scale(1.7)"/><use href="#p" x="53" y="79"/><use href="#p" x="252" y="79"/><use href="#p" transform="translate(320 10) scale(1.7)"/></g></svg>
