@@ -1,4 +1,5 @@
 import { type ReactElement, type ReactNode, useEffect, useId, useRef } from 'react';
+import { UiIcon } from '../icons';
 
 export function ModalDialog({
   open,
@@ -66,16 +67,16 @@ export function ModalDialog({
       className={wide ? 'modal-dialog modal-wide' : 'modal-dialog'}
     >
       <div className="modal-head">
-        <h1 id={titleId} className="modal-title">
+        <h2 id={titleId} className="modal-title">
           {title}
-        </h1>
+        </h2>
         <button
           type="button"
           className="icon-btn"
           onClick={() => dlgRef.current?.close()}
           aria-label="Закрыть окно"
         >
-          ✕
+          <UiIcon name="close" size={18} />
         </button>
       </div>
       <div className="modal-body">{children}</div>

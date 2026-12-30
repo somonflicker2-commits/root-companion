@@ -6,34 +6,29 @@ import { RulesModal } from './components/RulesModal';
 import { TableTvView } from './components/TableTvView';
 import { useRoomConnection } from './useRoomConnection';
 
-function getInitialTheme(): 'dark' | 'light' {
-  try {
-    const saved = localStorage.getItem('root_theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch {
-    return 'dark';
-  }
-  return 'dark';
-}
-
 export function App(): ReactElement {
   const isTableTvRoute =
     typeof window !== 'undefined' && window.location.pathname.startsWith('/table');
 
-  const [theme, setTheme] = useState<'dark' | 'light'>(getInitialTheme);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [rulesFaction, setRulesFaction] = useState<FactionId | null>(null);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem('root_theme', theme);
-    } catch (err) {
-      console.warn('Theme save skipped:', err);
-    }
-  }, [theme]);
+  const [offlineBanner, setOfflineBanner] = useState(false);
 
   const conn = useRoomConnection(false);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = 'parchment';
+  }, []);
+
+  // Debounced offline banner (>= 3s disconnected only, zero transient flicker)
+  useEffect(() => {
+    if (conn.connected) {
+      setOfflineBanner(false);
+      return;
+    }
+    const timer = setTimeout(() => setOfflineBanner(true), 3000);
+    return () => clearTimeout(timer);
+  }, [conn.connected]);
 
   if (isTableTvRoute) {
     return <TableTvView />;
@@ -46,6 +41,12 @@ export function App(): ReactElement {
 
   return (
     <>
+      {offlineBanner && (
+        <div className="offline-notice-bar" role="status">
+          Нет связи с локальным сервером комнаты — переподключение...
+        </div>
+      )}
+
       {!conn.gameState ? (
         <HomeEntryView
           connected={conn.connected}
@@ -75,8 +76,6 @@ export function App(): ReactElement {
           onSend={conn.send}
           onOpenRules={openRules}
           onLeave={conn.leaveRoomLocal}
-          theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         />
       )}
 

@@ -5,8 +5,13 @@ import type { ActionChoice, GameState } from '../shared/types';
 
 function getOrCreatePlayerToken(): string {
   try {
+    const isTv = window.location.pathname.startsWith('/table');
     const seatTag = new URLSearchParams(window.location.search).get('seat');
-    const storageKey = seatTag ? `root_player_token_${seatTag}` : 'root_player_token';
+    const storageKey = isTv
+      ? 'root_tv_token'
+      : seatTag
+        ? `root_player_token_${seatTag}`
+        : 'root_player_token';
     const existing = localStorage.getItem(storageKey);
     if (existing) return existing;
     const created = `pt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;

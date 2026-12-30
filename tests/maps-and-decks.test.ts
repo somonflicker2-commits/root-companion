@@ -30,7 +30,7 @@ describe('4 Official Maps & 2 Official 54-Card Decks', () => {
     }
 
     const lake = createInitialBoard('lake', false);
-    expect(lake.ferryClearingId).toBe(4);
+    expect(lake.ferryClearingId).toBe(3);
 
     const mountain = createInitialBoard('mountain', false);
     expect(mountain.towerClearingId).toBe(9);
@@ -75,7 +75,7 @@ describe('4 Official Maps & 2 Official 54-Card Decks', () => {
     });
     initializeMatchFromLobby(state);
 
-    // Cats turn 1: advance to daylight and clear closed path 1 <-> 6
+    // Cats turn 1: advance to daylight and clear closed excavated pass 6 <-> 5 (§ C.3.3)
     executePlayerCommand(state, 'p1', { type: 'CATS_PLACE_WOOD' });
     const p1Seat = state.players[0]!;
     p1Seat.hand.push({
@@ -91,18 +91,18 @@ describe('4 Official Maps & 2 Official 54-Card Decks', () => {
 
     const res = executePlayerCommand(state, 'p1', {
       type: 'CLEAR_MOUNTAIN_PATH',
-      clearingId: 1,
-      toClearingId: 6,
+      clearingId: 6,
+      toClearingId: 5,
       cardId: 'bird_test',
     });
     expect(res.ok).toBe(true);
     expect(p1Seat.score).toBe(1);
     const openedEdge = state.board.paths.find(
-      (p) => (p.from === 1 && p.to === 6) || (p.from === 6 && p.to === 1),
+      (p) => (p.from === 6 && p.to === 5) || (p.from === 5 && p.to === 6),
     );
     expect(openedEdge?.closed).toBe(false);
 
-    // Lake Ferry test
+    // Lake Ferry test (Gulf coastal corner #3 -> Bay coastal #9)
     const lakeState = createInitialRoomState('LAKE', 'p1', 'Саша');
     lakeState.options.mapId = 'lake';
     lakeState.players.push({
@@ -116,12 +116,12 @@ describe('4 Official Maps & 2 Official 54-Card Decks', () => {
     initializeMatchFromLobby(lakeState);
     lakeState.activeFaction = 'corvids';
     lakeState.phase = 'daylight';
-    lakeState.board.clearings[4]!.warriors.corvids = 2;
+    lakeState.board.clearings[3]!.warriors.corvids = 2;
     const beforeCards = lakeState.players[1]!.hand.length;
 
     const ferryMove = executePlayerCommand(lakeState, 'p2', {
       type: 'CORVIDS_MOVE',
-      clearingId: 4,
+      clearingId: 3,
       toClearingId: 9,
       count: 2,
     });

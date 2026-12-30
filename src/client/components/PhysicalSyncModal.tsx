@@ -7,6 +7,7 @@ import {
 } from '../../shared/physical-sync';
 import type { ActionChoice, FactionId, GameCommand, GameState } from '../../shared/types';
 import { playWoodenTap } from '../audio';
+import { UiIcon } from '../icons';
 import { ModalDialog } from './ModalDialog';
 import { WoodlandMap } from './WoodlandMap';
 
@@ -41,7 +42,7 @@ export function PhysicalSyncModal({
   return (
     <ModalDialog
       open={open}
-      title="Реальная карта на столе — Синхронизация"
+      title="Реальная карта на столе — сводка изменений"
       onClose={onClose}
       wide
     >
@@ -51,7 +52,7 @@ export function PhysicalSyncModal({
           className={tab === 'delta' ? 'seg-btn active' : 'seg-btn'}
           onClick={() => setTab('delta')}
         >
-          Ход ({uncheckedCount}/{ops.length})
+          Текущий ход ({uncheckedCount}/{ops.length})
         </button>
         <button
           type="button"
@@ -65,7 +66,7 @@ export function PhysicalSyncModal({
           className={tab === 'setup' ? 'seg-btn active' : 'seg-btn'}
           onClick={() => setTab('setup')}
         >
-          Старт стола
+          Стартовая раскладка
         </button>
         {isHost && (
           <button
@@ -73,7 +74,7 @@ export function PhysicalSyncModal({
             className={tab === 'fix' ? 'seg-btn active' : 'seg-btn'}
             onClick={() => setTab('fix')}
           >
-            Поправить
+            Коррекция
           </button>
         )}
       </div>
@@ -90,12 +91,12 @@ export function PhysicalSyncModal({
             />
           </div>
           <p className="hint-line">
-            Жёлтые стрелки на карте показывают, какие фигурки нужно передвинуть на физическом поле. Отмечай выполненные пункты:
+            Алые стрелки на карте показывают, какие деревянные фигурки и жетоны нужно переставить на физическом поле:
           </p>
 
           {ops.length === 0 ? (
             <div className="empty-box">
-              В этом ходу изменений на физическом поле пока не было.
+              В этом ходу изменений на физическом поле ещё не было.
             </div>
           ) : (
             <div className="phys-checklist">
@@ -130,7 +131,8 @@ export function PhysicalSyncModal({
                 onClose();
               }}
             >
-              ✓ На столе всё перенесли — {pendingFinishAction.label}
+              <UiIcon name="check" size={16} />
+              <span>На столе всё перенесли — {pendingFinishAction.label}</span>
             </button>
           )}
         </div>
@@ -167,11 +169,11 @@ export function PhysicalSyncModal({
       {tab === 'fix' && isHost && (
         <div className="fix-panel">
           <p className="hint-line">
-            Если кто-то случайно сдвинул фигурки на реальном столе, синхронизируй состояние поляны или счёта:
+            Если фигурки на реальном поле случайно сдвинули, скорректируйте поляну или победные очки:
           </p>
           <div className="fix-controls">
-            <label>
-              Поляна
+            <label className="field-label">
+              <span>Поляна</span>
               <select
                 value={fixClearing}
                 onChange={(e) => setFixClearing(Number(e.target.value))}
@@ -183,8 +185,8 @@ export function PhysicalSyncModal({
                 ))}
               </select>
             </label>
-            <label>
-              Фракция
+            <label className="field-label">
+              <span>Фракция</span>
               <select
                 value={fixFaction}
                 onChange={(e) => setFixFaction(e.target.value as FactionId)}

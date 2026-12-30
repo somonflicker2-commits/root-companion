@@ -1,15 +1,22 @@
-import { type ReactElement, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactElement, useEffect, useState } from 'react';
 import { FACTIONS, MAP_META, PHASE_NAMES_RU, SUIT_NAMES_RU } from '../../shared/constants';
 import type { HostBoardCorrectionPayload } from '../../shared/physical-sync';
 import type { ClientMessage, UndoStatus } from '../../shared/protocol';
-import type { ActionChoice, FactionId, GameCommand, GameState } from '../../shared/types';
+import type { ActionChoice, FactionId, GameCommand, GameState, VagabondRoleId } from '../../shared/types';
 import { isSoundEnabled, setSoundEnabled } from '../audio';
-import { FactionCrest } from '../icons';
+import { FactionCrest, MeepleIcon, SuitIcon, UiIcon } from '../icons';
 import { ActionCenter } from './ActionCenter';
 import { FactionDashboard } from './FactionDashboard';
 import { HandFan } from './HandFan';
 import { PhysicalSyncModal } from './PhysicalSyncModal';
 import { WoodlandMap } from './WoodlandMap';
+
+function getRoleForFaction(state: GameState, faction: FactionId | null): VagabondRoleId | undefined {
+  if (faction === 'vagabond' || faction === 'vagabond2') {
+    return state.factions[faction]?.role;
+  }
+  return undefined;
+}
 
 export function PlayerGameScreen({
   state,
@@ -20,8 +27,6 @@ export function PlayerGameScreen({
   onSend,
   onOpenRules,
   onLeave,
-  theme,
-  onToggleTheme,
 }: {
   state: GameState;
   yourPlayerId: string;
@@ -31,8 +36,6 @@ export function PlayerGameScreen({
   onSend: (msg: ClientMessage) => void;
   onOpenRules: (faction?: FactionId | null) => void;
   onLeave: () => void;
-  theme: 'dark' | 'light';
-  onToggleTheme: () => void;
 }): ReactElement {
   const mySeat = state.players.find((p) => p.playerId === yourPlayerId);
   const myFaction = mySeat?.faction ?? null;
@@ -50,7 +53,6 @@ export function PlayerGameScreen({
     }
   }, [myFaction, viewedFaction]);
 
-  // Show Physical Setup instructions automatically on Turn 1 in physical_board mode
   useEffect(() => {
     if (
       state.options.tableMode === 'physical_board' &&
@@ -83,20 +85,28 @@ export function PlayerGameScreen({
 
   return (
     <div className="game-shell">
-      {/* Top Bar */}
+      {/* Single-Row 56px Sticky Topbar */}
       <header className="game-topbar">
         <div className="row-inline">
-          <button type="button" className="icon-btn" onClick={onLeave} title="В меню">
+          <button type="button" className="icon-btn" onClick={onLeave} title="Выйти в лобби">
             ‹
           </button>
+          <img
+            src="/assets/ui/logo.png"
+            alt="Root"
+            width={74}
+            height={30}
+            className="topbar-logo"
+            draggable={false}
+          />
           <div className="turn-headline">
             <strong>
               {state.status === 'setup'
-                ? 'Драфт ADSET'
+                ? 'Подготовка ADSET'
                 : `Раунд ${state.round} · Ход ${state.turn}`}
             </strong>
             <small>
-              {MAP_META[state.board.mapId].nameRu} · Код {state.roomCode}
+              {MAP_META[state.board.mapId].nameRu} · Стол {state.roomCode}
             </small>
           </div>
         </div>
@@ -105,49 +115,45 @@ export function PlayerGameScreen({
           {isPhysicalMode && (
             <button
               type="button"
-              className={uncheckedOpsCount > 0 ? 'phys-pill pulse' : 'phys-pill'}
+              className={uncheckedOpsCount > 0 ? 'phys-pill has-pending' : 'phys-pill'}
               onClick={() => {
                 setPendingFinishAction(null);
                 setPhysicalModalOpen(true);
               }}
             >
-              🗺 Стол {uncheckedOpsCount > 0 ? `(${uncheckedOpsCount})` : '✓'}
+              <UiIcon name="board" size={16} />
+              <span>Стол {uncheckedOpsCount > 0 ? `(${uncheckedOpsCount})` : ''}</span>
             </button>
           )}
           <button
             type="button"
             className="icon-btn"
-            title={soundOn ? 'Выключить звук' : 'Включить звук'}
+            title={soundOn ? 'Выключить звук дерева и кубиков' : 'Включить звук'}
+            aria-label={soundOn ? 'Выключить звук' : 'Включить звук'}
             onClick={() => {
               const next = !soundOn;
               setSoundEnabled(next);
               setSoundOn(next);
             }}
           >
-            {soundOn ? '🔊' : '🔇'}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            title="Сменить тему"
-            onClick={onToggleTheme}
-          >
-            {theme === 'dark' ? '☀' : '🌙'}
+            <UiIcon name={soundOn ? 'sound_on' : 'sound_off'} size={17} />
           </button>
           <button
             type="button"
             className="ghost-btn"
             onClick={() => onOpenRules(myFaction)}
           >
-            📖 Правила
+            <UiIcon name="book" size={16} />
+            <span>Законы</span>
           </button>
         </div>
       </header>
 
-      {/* Victory Point Standings Strip */}
+      {/* Faction Standings & Board Switcher Strip */}
       <aside className="standings-strip" aria-label="Счёт фракций">
         {state.players.map((p) => {
           const f = p.faction;
+          const role = getRoleForFaction(state, f);
           const isTurn = f !== null && state.activeFaction === f;
           const isInspected = f !== null && activeBoardFaction === f;
           return (
@@ -156,24 +162,36 @@ export function PlayerGameScreen({
               type="button"
               className={`standing-chip ${isTurn ? 'is-turn' : ''} ${isInspected ? 'is-inspected' : ''}`}
               style={
-                f ? ({ '--f-color': FACTIONS[f].color } as React.CSSProperties) : undefined
+                f ? ({ '--f-color': FACTIONS[f].color } as CSSProperties) : undefined
               }
               onClick={() => {
                 if (f) setViewedFaction(f);
               }}
             >
-              {f ? <FactionCrest faction={f} size={26} /> : <span className="seat-avatar">{p.name[0]}</span>}
+              {f ? (
+                <FactionCrest faction={f} role={role} size={32} />
+              ) : (
+                <span className="seat-avatar">{p.name[0]}</span>
+              )}
               <div className="standing-meta">
                 <strong>
-                  {p.dominanceSuit
-                    ? `★ ${SUIT_NAMES_RU[p.dominanceSuit]}`
-                    : p.coalitionWith
-                      ? `🤝 ${FACTIONS[p.coalitionWith].shortRu}`
-                      : `${p.score} ПО`}
+                  {p.dominanceSuit ? (
+                    <span className="row-inline-tight">
+                      <SuitIcon suit={p.dominanceSuit} size={14} />
+                      <span>{SUIT_NAMES_RU[p.dominanceSuit]}</span>
+                    </span>
+                  ) : p.coalitionWith ? (
+                    `Коалиция: ${FACTIONS[p.coalitionWith].shortRu}`
+                  ) : (
+                    `${p.score} / 30 ПО`
+                  )}
                 </strong>
-                <small>
-                  <i className={p.connected ? 'dot online' : 'dot offline'} />
-                  {f ? FACTIONS[f].shortRu : p.name} · 🃏{p.hand.length}
+                <small className="row-inline-tight">
+                  <span>{f ? FACTIONS[f].shortRu : p.name}</span>
+                  <span>·</span>
+                  <UiIcon name="cards" size={13} />
+                  <span>{p.hand.length}</span>
+                  {!p.connected && <span className="offline-mini-tag">офлайн</span>}
                 </small>
               </div>
             </button>
@@ -181,14 +199,21 @@ export function PlayerGameScreen({
         })}
       </aside>
 
-      {/* Phase Strip & Smart Undo Bar */}
+      {/* Authentic Faction Board Phase Ribbon (Birdsong / Daylight / Evening) */}
       <div className={`phase-banner phase-${state.phase}`}>
         <div className="phase-title-group">
           <span className="phase-tag">{PHASE_NAMES_RU[state.phase]}</span>
+          {state.activeFaction && (
+            <MeepleIcon
+              faction={state.activeFaction}
+              role={getRoleForFaction(state, state.activeFaction)}
+              size={22}
+            />
+          )}
           <strong>
             {state.activeFaction
-              ? `${FACTIONS[state.activeFaction].nameRu}${state.activeFaction === myFaction ? ' (Твой ход!)' : ''}`
-              : 'Подготовка'}
+              ? `${FACTIONS[state.activeFaction].nameRu}${state.activeFaction === myFaction ? ' — ваш ход' : ''}`
+              : 'Подготовка партии'}
           </strong>
         </div>
 
@@ -199,7 +224,8 @@ export function PlayerGameScreen({
               className="undo-btn"
               onClick={() => onSend({ type: 'UNDO_ACTION' })}
             >
-              ↶ Отменить
+              <UiIcon name="undo" size={14} />
+              <span>Отменить шаг</span>
             </button>
           )}
           {!undo?.canSelfUndo && undo?.canRequestHostUndo && (
@@ -208,17 +234,18 @@ export function PlayerGameScreen({
               className="undo-btn"
               onClick={() => onSend({ type: 'UNDO_ACTION' })}
             >
-              ↶ Запросить откат
+              <UiIcon name="undo" size={14} />
+              <span>Запросить откат</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Host Undo Request Toast */}
+      {/* Host Undo Approval Bar */}
       {isHost && undo?.pendingRequestFromName && (
         <div className="host-undo-toast">
           <span>
-            <b>{undo.pendingRequestFromName}</b> просит откатить последний шаг (после броска/добора):
+            <b>{undo.pendingRequestFromName}</b> просит откатить действие после раскрытия случайности:
           </span>
           <div className="row-inline">
             <button
@@ -241,15 +268,17 @@ export function PlayerGameScreen({
 
       {errorRu && <div className="error-alert">{errorRu}</div>}
 
-      {/* Victory Banner */}
       {state.status === 'finished' && (
-        <section className="victory-banner">
-          <h2>🏆 Победа в Лесной войне!</h2>
+        <section className="rulebook-box victory-banner">
+          <div className="row-inline">
+            <UiIcon name="crown" size={24} />
+            <h2>Победа в Лесной войне</h2>
+          </div>
           <p>{state.victoryReasonRu}</p>
         </section>
       )}
 
-      {/* Adaptive Main Grid: Map on Left / Top, Controls & Faction Board on Right / Bottom */}
+      {/* Main Tabletop Grid: 1:1 2D Board + Faction Board on Left, Actions + Hand Cards on Right */}
       <div className="play-grid">
         <div className="map-column">
           <WoodlandMap
@@ -261,14 +290,23 @@ export function PlayerGameScreen({
           />
 
           {activeBoardFaction && (
-            <section className="inspected-faction-panel">
+            <section
+              className="rulebook-box inspected-faction-panel"
+              style={{ '--f-color': FACTIONS[activeBoardFaction].color } as CSSProperties}
+            >
               <div className="rule-card-head">
                 <div className="row-inline">
-                  <FactionCrest faction={activeBoardFaction} size={24} />
-                  <strong>
-                    Планшет: {FACTIONS[activeBoardFaction].nameRu}
-                    {activeBoardFaction === myFaction ? ' (Вы)' : ''}
-                  </strong>
+                  <FactionCrest
+                    faction={activeBoardFaction}
+                    role={getRoleForFaction(state, activeBoardFaction)}
+                    size={30}
+                  />
+                  <div>
+                    <strong>
+                      {FACTIONS[activeBoardFaction].nameRu}
+                      {activeBoardFaction === myFaction ? ' (ваш планшет)' : ''}
+                    </strong>
+                  </div>
                 </div>
                 {myFaction && activeBoardFaction !== myFaction && (
                   <button
@@ -276,7 +314,7 @@ export function PlayerGameScreen({
                     className="ghost-toggle"
                     onClick={() => setViewedFaction(myFaction)}
                   >
-                    Вернуться к своему
+                    К своему планшету
                   </button>
                 )}
               </div>
@@ -302,8 +340,8 @@ export function PlayerGameScreen({
             onExecute={sendCommand}
           />
 
-          <details className="log-drawer">
-            <summary>Журнал партии ({state.log.length})</summary>
+          <details className="rulebook-box log-drawer">
+            <summary>Хроника партии ({state.log.length})</summary>
             <div className="log-entries">
               {state.log.slice(0, 35).map((entry) => (
                 <p key={entry.id}>

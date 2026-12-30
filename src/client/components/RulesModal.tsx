@@ -1,8 +1,8 @@
-import { type ReactElement, useState } from 'react';
+import { type CSSProperties, type ReactElement, useEffect, useState } from 'react';
 import { FACTIONS } from '../../shared/constants';
 import type { FactionId } from '../../shared/types';
 import { CORE_RULE_CHAPTERS, FACTION_GUIDES } from '../guide-data';
-import { FactionCrest } from '../icons';
+import { FactionCrest, MeepleIcon } from '../icons';
 import { ModalDialog } from './ModalDialog';
 
 export function RulesModal({
@@ -18,6 +18,13 @@ export function RulesModal({
   const [query, setQuery] = useState('');
   const [selectedFaction, setSelectedFaction] = useState<FactionId>(initialFaction ?? 'cats');
 
+  useEffect(() => {
+    if (initialFaction) {
+      setSelectedFaction(initialFaction);
+      setTab('factions');
+    }
+  }, [initialFaction]);
+
   const q = query.trim().toLowerCase();
   const filteredCore = CORE_RULE_CHAPTERS.filter(
     (ch) =>
@@ -27,24 +34,25 @@ export function RulesModal({
       ch.pointsRu.some((p) => p.toLowerCase().includes(q)),
   );
 
-  const activeGuide = FACTION_GUIDES.find((g) => g.faction === selectedFaction) ?? FACTION_GUIDES[0]!;
+  const activeGuide =
+    FACTION_GUIDES.find((g) => g.faction === selectedFaction) ?? FACTION_GUIDES[0]!;
 
   return (
-    <ModalDialog open={open} title="Законы леса — Офлайн-справочник" onClose={onClose} wide>
+    <ModalDialog open={open} title="Законы леса (The Law of Root)" onClose={onClose} wide>
       <div className="segmented-tabs">
         <button
           type="button"
           className={tab === 'core' ? 'seg-btn active' : 'seg-btn'}
           onClick={() => setTab('core')}
         >
-          Базовые правила
+          Общие законы (§ 1–4)
         </button>
         <button
           type="button"
           className={tab === 'factions' ? 'seg-btn active' : 'seg-btn'}
           onClick={() => setTab('factions')}
         >
-          Все фракции (10+1)
+          Фракции леса (§ 6–15)
         </button>
       </div>
 
@@ -53,7 +61,7 @@ export function RulesModal({
           <input
             type="search"
             className="search-input"
-            placeholder="Поиск по правилам (например: засада, ничья, ремесло, 30)..."
+            placeholder="Найти правило: правление, засада, ремесло, превосходство..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -62,7 +70,7 @@ export function RulesModal({
               <article key={ch.id} className="rule-card">
                 <div className="rule-card-head">
                   <strong>{ch.titleRu}</strong>
-                  <span className="law-pill">Законы леса · {ch.section}</span>
+                  <span className="law-pill">{ch.section}</span>
                 </div>
                 <ul>
                   {ch.pointsRu.map((pt, idx) => (
@@ -83,6 +91,7 @@ export function RulesModal({
                   key={fg.faction}
                   type="button"
                   className={selectedFaction === fg.faction ? 'faction-chip active' : 'faction-chip'}
+                  style={{ '--f-color': meta.color } as CSSProperties}
                   onClick={() => setSelectedFaction(fg.faction)}
                 >
                   <FactionCrest faction={fg.faction} size={22} />
@@ -92,30 +101,39 @@ export function RulesModal({
             })}
           </div>
 
-          <article className="rule-card">
+          <article
+            className="rule-card faction-law-folio"
+            style={{ '--f-color': FACTIONS[activeGuide.faction].color } as CSSProperties}
+          >
             <div className="rule-card-head">
               <div className="row-inline">
-                <FactionCrest faction={activeGuide.faction} size={32} />
+                <FactionCrest faction={activeGuide.faction} size={38} />
                 <div>
                   <strong>{FACTIONS[activeGuide.faction].nameRu}</strong>
                   <small className="block-sub">{FACTIONS[activeGuide.faction].summaryRu}</small>
                 </div>
               </div>
-              <span className="law-pill">{activeGuide.lawSection}</span>
+              <div className="row-inline">
+                <MeepleIcon faction={activeGuide.faction} size={24} />
+                <span className="law-pill">{activeGuide.lawSection}</span>
+              </div>
             </div>
 
             <div className="phase-guide-block morning">
-              <b>🌅 Утро:</b> {activeGuide.birdsongRu}
+              <span className="phase-guide-label">Утро</span>
+              <p>{activeGuide.birdsongRu}</p>
             </div>
             <div className="phase-guide-block daylight">
-              <b>☀ День:</b> {activeGuide.daylightRu}
+              <span className="phase-guide-label">День</span>
+              <p>{activeGuide.daylightRu}</p>
             </div>
             <div className="phase-guide-block evening">
-              <b>🌙 Вечер:</b> {activeGuide.eveningRu}
+              <span className="phase-guide-label">Вечер</span>
+              <p>{activeGuide.eveningRu}</p>
             </div>
 
             <p className="guide-scoring">
-              <b>🏆 Набор очков:</b> {activeGuide.scoringRu}
+              <b>Источник победных очков:</b> {activeGuide.scoringRu}
             </p>
             <ul>
               {activeGuide.nuancesRu.map((n, idx) => (

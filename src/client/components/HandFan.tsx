@@ -1,9 +1,106 @@
-import { type ReactElement, useState } from 'react';
+import { type CSSProperties, type ReactElement, useState } from 'react';
 import { FACTIONS, ITEM_NAMES_RU, SUIT_COLORS, SUIT_NAMES_RU } from '../../shared/constants';
 import type { ActionChoice, DeckCard, GameCommand, GameState, PlayerSeat } from '../../shared/types';
 import { playCardRustle } from '../audio';
-import { ItemGlyph, SuitIcon } from '../icons';
+import { ItemSprite, SuitIcon, UiIcon } from '../icons';
 import { ModalDialog } from './ModalDialog';
+
+function getKindBadgeRu(kind: DeckCard['kind']): string {
+  switch (kind) {
+    case 'persistent':
+      return 'Постоянный эффект';
+    case 'item':
+      return 'Ремесло предмета';
+    case 'immediate':
+      return 'Разовый эффект';
+    case 'ambush':
+      return 'Засада в бою';
+    case 'dominance':
+      return 'Условие победы';
+  }
+}
+
+function PhysicalRootCard({
+  card,
+  playable,
+  large = false,
+  onClick,
+}: {
+  card: DeckCard;
+  playable?: boolean;
+  large?: boolean;
+  onClick?: () => void;
+}): ReactElement {
+  const isRabbit = card.suit === 'rabbit';
+  const cls = [
+    'root-card',
+    `kind-${card.kind}`,
+    playable ? 'playable' : '',
+    large ? 'is-large' : '',
+    isRabbit ? 'suit-light-header' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const inner = (
+    <>
+      <div className="root-card-banner">
+        <span className="root-card-suit-crest">
+          <SuitIcon suit={card.suit} size={large ? 20 : 15} />
+        </span>
+        <strong className="root-card-title">{card.nameRu}</strong>
+      </div>
+
+      <div className="root-card-mid">
+        {card.craftCost.length > 0 && (
+          <div className="root-card-cost-ribbon" title="Требуемые мастерские для ремесла">
+            {card.craftCost.map((cs, i) => (
+              <span key={i} className="cost-pip">
+                <SuitIcon suit={cs} size={large ? 16 : 13} />
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="root-card-art-space">
+          <span className="card-suit-label">{SUIT_NAMES_RU[card.suit]}</span>
+          {card.itemReward && (
+            <div className="card-reward-row">
+              <ItemSprite item={card.itemReward} size={large ? 38 : 28} />
+              {card.vpReward ? <span className="card-vp-seal">+{card.vpReward} ПО</span> : null}
+            </div>
+          )}
+          {!card.itemReward && card.vpReward ? (
+            <div className="card-reward-row">
+              <span className="card-vp-seal">+{card.vpReward} ПО</span>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className={`root-card-textbox box-${card.kind}`}>
+        <span className="card-kind-kicker">{getKindBadgeRu(card.kind)}</span>
+        <p className="root-card-text">{card.textRu}</p>
+      </div>
+    </>
+  );
+
+  const style = { '--card-suit': SUIT_COLORS[card.suit] } as CSSProperties;
+
+  if (!onClick) {
+    return (
+      <article className={cls} style={style}>
+        {inner}
+      </article>
+    );
+  }
+
+  return (
+    <button type="button" className={cls} style={style} onClick={onClick}>
+      {inner}
+    </button>
+  );
+}
 
 export function HandFan({
   state,
@@ -24,7 +121,6 @@ export function HandFan({
     ? actions.filter((a) => a.cardId === inspectedCard.id)
     : [];
 
-  // Check if any other player's hand is openly visible (Riverfolk or Outrage/Codebreakers reveal!)
   const visibleOpponentHands = state.players.filter(
     (p) =>
       p.playerId !== mySeat.playerId &&
@@ -33,13 +129,16 @@ export function HandFan({
   );
 
   return (
-    <section className="hand-section" aria-label="Ваши карты и предметы">
+    <section className="rulebook-box hand-section" aria-label="Ваши карты и предметы">
       <div className="hand-meta-bar">
-        <span>
-          🃏 Твоя рука: <b>{mySeat.hand.length}</b>
-          {mySeat.hand.length > 5 ? <em className="warn-tag"> (лимит к концу вечера: 5)</em> : null}
+        <span className="row-inline-tight">
+          <UiIcon name="cards" size={16} />
+          <span>
+            Рука: <b>{mySeat.hand.length}</b>
+            {mySeat.hand.length > 5 ? <em className="warn-tag"> (лимит вечером: 5)</em> : null}
+          </span>
         </span>
-        <span>
+        <span className="deck-counts">
           Колода: <b>{state.deck.length}</b> · Сброс: <b>{state.discardPile.length}</b>
         </span>
       </div>
@@ -48,12 +147,14 @@ export function HandFan({
         <div className="crafted-strip">
           {mySeat.craftedCards.map((cc) => (
             <span key={cc.id} className="crafted-pill" title={cc.textRu}>
-              <SuitIcon suit={cc.suit} size={13} /> {cc.nameRu}
+              <SuitIcon suit={cc.suit} size={13} />
+              <span>{cc.nameRu}</span>
             </span>
           ))}
           {mySeat.craftedItems.map((it, idx) => (
             <span key={`${it}_${idx}`} className="crafted-item-pill">
-              {ItemGlyph({ item: it })} {ITEM_NAMES_RU[it]}
+              <ItemSprite item={it} size={20} />
+              <span>{ITEM_NAMES_RU[it]}</span>
             </span>
           ))}
         </div>
@@ -66,31 +167,15 @@ export function HandFan({
           mySeat.hand.map((card) => {
             const hasLegalAct = actions.some((a) => a.cardId === card.id && a.legal);
             return (
-              <button
+              <PhysicalRootCard
                 key={card.id}
-                type="button"
-                className={hasLegalAct ? 'root-card playable' : 'root-card'}
-                style={{ '--card-suit': SUIT_COLORS[card.suit] } as React.CSSProperties}
+                card={card}
+                playable={hasLegalAct}
                 onClick={() => {
                   playCardRustle();
                   setInspectedCard(card);
                 }}
-              >
-                <div className="root-card-top">
-                  <SuitIcon suit={card.suit} size={15} />
-                  <span>{SUIT_NAMES_RU[card.suit]}</span>
-                </div>
-                <strong className="root-card-title">{card.nameRu}</strong>
-                {card.craftCost.length > 0 && (
-                  <div className="root-card-cost">
-                    {card.craftCost.map((cs, i) => (
-                      <SuitIcon key={i} suit={cs} size={13} />
-                    ))}
-                    {card.vpReward ? <b className="vp-tag">+{card.vpReward} ПО</b> : null}
-                  </div>
-                )}
-                <small className="root-card-text">{card.textRu}</small>
-              </button>
+              />
             );
           })
         )}
@@ -99,7 +184,7 @@ export function HandFan({
       {visibleOpponentHands.map((op) => (
         <div key={op.playerId} className="open-hand-banner">
           <small>
-            👁 Открытая рука ({op.faction ? FACTIONS[op.faction].shortRu : op.name}):{' '}
+            Открытая рука ({op.faction ? FACTIONS[op.faction].shortRu : op.name}):{' '}
             {op.hand
               .filter((c) => !c.hidden)
               .map((c) => `${c.nameRu} [${SUIT_NAMES_RU[c.suit]}]`)
@@ -110,28 +195,13 @@ export function HandFan({
 
       <ModalDialog
         open={inspectedCard !== null}
-        title={inspectedCard ? `${inspectedCard.nameRu} (${SUIT_NAMES_RU[inspectedCard.suit]})` : 'Карта'}
+        title={inspectedCard ? `${inspectedCard.nameRu} — § ${inspectedCard.lawRef}` : 'Карта'}
         onClose={() => setInspectedCard(null)}
       >
         {inspectedCard && (
           <div className="card-inspect-body">
-            <div className="rule-card">
-              <div className="rule-card-head">
-                <div className="row-inline">
-                  <SuitIcon suit={inspectedCard.suit} size={20} />
-                  <strong>{SUIT_NAMES_RU[inspectedCard.suit]}</strong>
-                </div>
-                <span className="law-pill">Законы леса · § {inspectedCard.lawRef}</span>
-              </div>
-              {inspectedCard.craftCost.length > 0 && (
-                <p className="row-inline">
-                  <span>Стоимость ремесла:</span>
-                  {inspectedCard.craftCost.map((cs, i) => (
-                    <SuitIcon key={i} suit={cs} size={16} />
-                  ))}
-                </p>
-              )}
-              <p>{inspectedCard.textRu}</p>
+            <div className="card-inspect-showcase">
+              <PhysicalRootCard card={inspectedCard} large />
             </div>
 
             {cardActions.length > 0 ? (
@@ -151,7 +221,7 @@ export function HandFan({
                     </button>
                     {!act.legal && (
                       <small className="why-blocked">
-                        Почему сейчас нельзя: {act.explanation.summary} ({act.explanation.details})
+                        Недоступно: {act.explanation.summary} ({act.explanation.details})
                       </small>
                     )}
                   </div>
@@ -159,7 +229,7 @@ export function HandFan({
               </div>
             ) : (
               <small className="hint-line">
-                В текущую фазу с этой картой нет прямых действий.
+                В текущую фазу для этой карты нет прямых розыгрышей.
               </small>
             )}
           </div>

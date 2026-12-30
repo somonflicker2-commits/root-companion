@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react';
+import { type CSSProperties, type ReactElement, useState } from 'react';
 import {
   FACTIONS,
   FACTION_ORDER,
@@ -8,7 +8,7 @@ import {
 import type { ClientMessage, LanServerInfo } from '../../shared/protocol';
 import type { DeckType, GameState, MapId, SetupMode, TableMode } from '../../shared/types';
 import { playWoodenTap } from '../audio';
-import { FactionCrest } from '../icons';
+import { FactionCrest, MeepleIcon, UiIcon } from '../icons';
 import { getStoredNickname, saveStoredNickname } from '../useRoomConnection';
 
 export function HomeEntryView({
@@ -36,15 +36,21 @@ export function HomeEntryView({
 
   return (
     <main className="home-entry">
-      <div className="hero-card">
-        <div className="hero-badge">ЛЕСНАЯ ВОЙНА · LAN WI-FI &amp; НАСТОЛЬНЫЙ СИНХРОН</div>
-        <h1>Root Companion</h1>
-        <p>
-          Полноценная сетевая игра в одной комнате со всеми 10 фракциями, цифровыми картами и режимом живой синхронизации физической карты на столе.
-        </p>
+      <div className="rulebook-box entry-sheet">
+        <div className="brand-lockup">
+          <img
+            src="/assets/ui/logo.png"
+            alt="Root — Лесная война"
+            width={248}
+            height={102}
+            className="root-logo-img"
+            draggable={false}
+          />
+          <h1 className="sr-heading">Лесная война — игровой стол по локальной сети</h1>
+        </div>
 
         <label className="field-label">
-          Твоё имя за столом
+          <span>Имя игрока за столом</span>
           <input
             type="text"
             maxLength={24}
@@ -70,7 +76,7 @@ export function HomeEntryView({
               });
             }}
           >
-            + Создать комнату в локальной сети
+            Создать комнату по Wi-Fi
           </button>
 
           <form
@@ -90,23 +96,25 @@ export function HomeEntryView({
             <input
               type="text"
               maxLength={6}
-              placeholder="КОД (4 знака)"
+              placeholder="Код стола (4 знака)"
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               aria-label="Код комнаты"
             />
             <button type="submit" className="secondary-btn" disabled={!connected || !joinCode.trim()}>
-              Войти в комнату
+              Войти
             </button>
           </form>
         </div>
 
         <div className="home-footer-links">
           <button type="button" className="ghost-btn" onClick={onOpenRules}>
-            📖 Законы леса и фракции
+            <UiIcon name="book" size={16} />
+            <span>Законы леса</span>
           </button>
           <a className="ghost-btn" href="/table">
-            🖥 Экран стола (ПК / ТВ)
+            <UiIcon name="tv" size={16} />
+            <span>Экран стола (ПК / ТВ)</span>
           </a>
         </div>
       </div>
@@ -141,181 +149,248 @@ export function RoomLobbyView({
   const recommendedReach = RECOMMENDED_REACH_BY_PLAYERS[state.players.length] ?? 17;
   const primaryLanUrl = lanInfo?.lanUrls[0] ?? window.location.href;
 
+  const setOption = (patch: Partial<{ tableMode: TableMode; mapId: MapId; setupMode: SetupMode; deckType: DeckType }>) => {
+    if (!isHost) return;
+    playWoodenTap();
+    onSend({ type: 'UPDATE_LOBBY_OPTIONS', options: patch });
+  };
+
   return (
     <main className="lobby-shell">
-      <div className="lobby-top-bar">
-        <button type="button" className="ghost-btn" onClick={onLeave}>
-          ‹ Выйти
-        </button>
-        <div className="room-code-pill">
-          Комната: <strong>{state.roomCode}</strong>
+      <header className="game-topbar">
+        <div className="row-inline">
+          <button type="button" className="ghost-btn" onClick={onLeave}>
+            ‹ Выйти
+          </button>
+          <img
+            src="/assets/ui/logo.png"
+            alt="Root"
+            width={82}
+            height={34}
+            className="topbar-logo"
+            draggable={false}
+          />
+          <span className="room-code-pill">
+            Стол <strong>{state.roomCode}</strong>
+          </span>
         </div>
-        <button type="button" className="ghost-btn" onClick={onOpenRules}>
-          📖 Правила
-        </button>
-      </div>
+
+        <div className="row-inline">
+          <a
+            className="ghost-btn"
+            href={`/table?room=${state.roomCode}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <UiIcon name="tv" size={16} />
+            <span>Экран ТВ</span>
+          </a>
+          <button type="button" className="ghost-btn" onClick={onOpenRules}>
+            <UiIcon name="book" size={16} />
+            <span>Законы леса</span>
+          </button>
+        </div>
+      </header>
 
       {errorRu && <div className="error-alert">{errorRu}</div>}
 
-      {/* QR & LAN Invite Card */}
-      <section className="qr-invite-card">
-        {lanInfo?.qrSvgByRoom && (
-          <div
-            className="qr-box"
-            dangerouslySetInnerHTML={{ __html: lanInfo.qrSvgByRoom }}
-          />
-        )}
-        <div className="qr-invite-info">
-          <h2>Подключение по домашнему Wi-Fi</h2>
-          <p>
-            Друзья с iPhone и Android сканируют QR-код камерой или открывают адрес:
-          </p>
-          <code className="lan-url-pill">{primaryLanUrl}</code>
-          <div className="row-inline">
-            <a
-              className="ghost-btn"
-              href={`/table?room=${state.roomCode}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              🖥 Открыть «Большой экран стола» на ПК/ТВ ↗
-            </a>
+      {/* Top Row: Wi-Fi QR Invite + Connected Seats */}
+      <div className="lobby-upper-grid">
+        <section className="rulebook-box qr-invite-card">
+          {lanInfo?.qrSvgByRoom && (
+            <div
+              className="qr-box"
+              dangerouslySetInnerHTML={{ __html: lanInfo.qrSvgByRoom }}
+            />
+          )}
+          <div className="qr-invite-info">
+            <h2>Вход с телефонов по Wi-Fi</h2>
+            <p>Наведите камеру телефона на QR-код или откройте адрес в браузере:</p>
+            <code className="lan-url-pill">{primaryLanUrl}</code>
+          </div>
+        </section>
+
+        <section className="rulebook-box">
+          <div className="rule-card-head">
+            <h2>Игроки за столом ({state.players.length}/6)</h2>
+            {state.options.setupMode === 'standard' && (
+              <span className={totalReach >= recommendedReach ? 'law-pill ok' : 'law-pill'}>
+                Охват: {totalReach} / рек. {recommendedReach}+
+              </span>
+            )}
+          </div>
+          <div className="seats-grid">
+            {state.players.map((seat) => (
+              <div
+                key={seat.playerId}
+                className={seat.playerId === yourPlayerId ? 'seat-card mine' : 'seat-card'}
+                style={
+                  seat.faction
+                    ? ({ '--f-color': FACTIONS[seat.faction].color } as CSSProperties)
+                    : undefined
+                }
+              >
+                <div className="row-inline">
+                  {seat.faction ? (
+                    <FactionCrest faction={seat.faction} size={34} />
+                  ) : (
+                    <span className="seat-avatar">{seat.name[0]?.toUpperCase() ?? '?'}</span>
+                  )}
+                  <div>
+                    <div className="row-inline">
+                      <strong>{seat.name}</strong>
+                      {seat.isHost && <span className="role-mini-tag">Хост</span>}
+                      {!seat.connected && <span className="offline-mini-tag">Офлайн</span>}
+                    </div>
+                    <small className="block-sub">
+                      {state.options.setupMode === 'adset'
+                        ? 'Драфт ADSET после старта'
+                        : seat.faction
+                          ? FACTIONS[seat.faction].nameRu
+                          : 'Выбирает фракцию'}
+                    </small>
+                  </div>
+                </div>
+                {isHost && !seat.isHost && (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title="Освободить место"
+                    onClick={() => onSend({ type: 'KICK_PLAYER', seatIndex: seat.seatIndex })}
+                  >
+                    <UiIcon name="close" size={16} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Match Configuration & 1:1 Board Selection */}
+      <section className="rulebook-box">
+        <div className="rule-card-head">
+          <h2>Поле и регламент партии</h2>
+          {!isHost && <span className="law-pill">Настраивает хост</span>}
+        </div>
+
+        <div className="map-picker-grid">
+          {(Object.keys(MAP_META) as MapId[]).map((mId) => {
+            const active = state.options.mapId === mId;
+            return (
+              <button
+                key={mId}
+                type="button"
+                disabled={!isHost}
+                className={active ? 'map-thumb-card selected' : 'map-thumb-card'}
+                onClick={() => setOption({ mapId: mId })}
+              >
+                <img
+                  src={`/assets/maps/${mId}.jpg`}
+                  alt={MAP_META[mId].nameRu}
+                  width={260}
+                  height={238}
+                  className="map-thumb-img"
+                  loading="lazy"
+                />
+                <div className="map-thumb-meta">
+                  <strong>{MAP_META[mId].nameRu}</strong>
+                  <small>{MAP_META[mId].descRu}</small>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="lobby-toggles-grid">
+          <div className="setting-group">
+            <span className="setting-title">Формат игрового поля</span>
+            <div className="segmented-tabs">
+              <button
+                type="button"
+                disabled={!isHost}
+                className={state.options.tableMode === 'digital' ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => setOption({ tableMode: 'digital' })}
+              >
+                Цифровое поле
+              </button>
+              <button
+                type="button"
+                disabled={!isHost}
+                className={state.options.tableMode === 'physical_board' ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => setOption({ tableMode: 'physical_board' })}
+              >
+                Реальная карта на столе
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-group">
+            <span className="setting-title">Подготовка (§ 5.1 / § 16.1)</span>
+            <div className="segmented-tabs">
+              <button
+                type="button"
+                disabled={!isHost}
+                className={state.options.setupMode === 'standard' ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => setOption({ setupMode: 'standard' })}
+              >
+                Обычная
+              </button>
+              <button
+                type="button"
+                disabled={!isHost}
+                className={state.options.setupMode === 'adset' ? 'seg-btn active' : 'seg-btn'}
+                onClick={() => setOption({ setupMode: 'adset' })}
+              >
+                Продвинутая ADSET
+              </button>
+            </div>
+          </div>
+
+          <div className="setting-group">
+            <span className="setting-title">Колода карт (раздаётся в телефонах)</span>
+            <div className="deck-choice-row">
+              {(['exiles', 'standard'] as const).map((dt) => (
+                <button
+                  key={dt}
+                  type="button"
+                  disabled={!isHost}
+                  className={state.options.deckType === dt ? 'deck-choice-card active' : 'deck-choice-card'}
+                  onClick={() => setOption({ deckType: dt })}
+                >
+                  <img
+                    src={
+                      dt === 'exiles'
+                        ? '/assets/ui/card-back-exiles.png'
+                        : '/assets/ui/card-back-standard.png'
+                    }
+                    alt=""
+                    width={36}
+                    height={50}
+                    className="deck-back-thumb"
+                  />
+                  <div>
+                    <strong>
+                      {dt === 'exiles' ? 'Изгнанники и партизаны' : 'Стандартная базовая'}
+                    </strong>
+                    <small className="block-sub">
+                      {dt === 'exiles' ? '54 карты · турнирный баланс' : '54 карты · с Милостями'}
+                    </small>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Connected Seats */}
-      <section className="lobby-card">
-        <div className="rule-card-head">
-          <h2>Игроки за столом ({state.players.length}/6)</h2>
-          {state.options.setupMode === 'standard' && (
-            <span className={totalReach >= recommendedReach ? 'reach-pill ok' : 'reach-pill low'}>
-              Охват баланса: {totalReach} / реком. {recommendedReach}+
-            </span>
-          )}
-        </div>
-        <div className="seats-grid">
-          {state.players.map((seat) => (
-            <div
-              key={seat.playerId}
-              className={seat.playerId === yourPlayerId ? 'seat-card mine' : 'seat-card'}
-            >
-              <div className="row-inline">
-                {seat.faction ? (
-                  <FactionCrest faction={seat.faction} size={30} />
-                ) : (
-                  <span className="seat-avatar">{seat.name[0]?.toUpperCase() ?? '?'}</span>
-                )}
-                <div>
-                  <strong>
-                    {seat.name} {seat.isHost ? '👑' : ''}
-                  </strong>
-                  <small className="block-sub">
-                    <i className={seat.connected ? 'dot online' : 'dot offline'} />
-                    {state.options.setupMode === 'adset'
-                      ? 'Драфт ADSET на старте'
-                      : seat.faction
-                        ? FACTIONS[seat.faction].nameRu
-                        : 'Выбирает фракцию...'}
-                  </small>
-                </div>
-              </div>
-              {isHost && !seat.isHost && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="Убрать место"
-                  onClick={() => onSend({ type: 'KICK_PLAYER', seatIndex: seat.seatIndex })}
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Match Settings */}
-      <section className="lobby-card">
-        <h2>Режим и параметры партии</h2>
-        <div className="settings-grid">
-          <label>
-            Формат стола
-            <select
-              disabled={!isHost}
-              value={state.options.tableMode}
-              onChange={(e) =>
-                onSend({
-                  type: 'UPDATE_LOBBY_OPTIONS',
-                  options: { tableMode: e.target.value as TableMode },
-                })
-              }
-            >
-              <option value="digital">📱 Полностью цифровая партия по Wi-Fi</option>
-              <option value="physical_board">🗺 Реальная физическая карта на столе + синхронизация</option>
-            </select>
-          </label>
-
-          <label>
-            Карта леса
-            <select
-              disabled={!isHost}
-              value={state.options.mapId}
-              onChange={(e) =>
-                onSend({
-                  type: 'UPDATE_LOBBY_OPTIONS',
-                  options: { mapId: e.target.value as MapId },
-                })
-              }
-            >
-              {(Object.keys(MAP_META) as MapId[]).map((mId) => (
-                <option key={mId} value={mId}>
-                  {MAP_META[mId].nameRu} — {MAP_META[mId].descRu.slice(0, 42)}...
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Подготовка партии
-            <select
-              disabled={!isHost}
-              value={state.options.setupMode}
-              onChange={(e) =>
-                onSend({
-                  type: 'UPDATE_LOBBY_OPTIONS',
-                  options: { setupMode: e.target.value as SetupMode },
-                })
-              }
-            >
-              <option value="standard">Обычная (выбор фракций сейчас, по 3 карты)</option>
-              <option value="adset">Продвинутая ADSET (5 карт → драфт пула N+1)</option>
-            </select>
-          </label>
-
-          <label>
-            Колода карт (в телефонах)
-            <select
-              disabled={!isHost}
-              value={state.options.deckType}
-              onChange={(e) =>
-                onSend({
-                  type: 'UPDATE_LOBBY_OPTIONS',
-                  options: { deckType: e.target.value as DeckType },
-                })
-              }
-            >
-              <option value="exiles">Изгнанники и партизаны (сбалансированная)</option>
-              <option value="standard">Стандартная базовая колода (с Милостями)</option>
-            </select>
-          </label>
-        </div>
-      </section>
-
-      {/* Faction Picker for Standard Setup */}
+      {/* Official Law-of-Root Faction Picker */}
       {state.options.setupMode === 'standard' && (
-        <section className="lobby-card">
-          <h2>Выбор твоей фракции</h2>
+        <section className="rulebook-box">
+          <div className="rule-card-head">
+            <h2>Фракции Лесной войны</h2>
+            <span className="law-pill">Выберите планшет</span>
+          </div>
           <div className="faction-picker-grid">
             {FACTION_ORDER.map((fId) => {
               const meta = FACTIONS[fId];
@@ -329,23 +404,40 @@ export function RoomLobbyView({
                   type="button"
                   disabled={takenByOther}
                   className={isMine ? 'faction-pick-card selected' : 'faction-pick-card'}
-                  style={{ '--f-color': meta.color } as React.CSSProperties}
+                  style={{ '--f-color': meta.color } as CSSProperties}
                   onClick={() => {
                     playWoodenTap();
                     onSend({ type: 'SELECT_LOBBY_FACTION', faction: fId });
                   }}
                 >
-                  <div className="row-inline">
-                    <FactionCrest faction={fId} size={34} />
-                    <div>
-                      <strong>{meta.nameRu}</strong>
-                      <small className="block-sub">
-                        Охват {meta.reach} · {meta.isMilitant ? 'Боевая ⚔' : 'Повстанческая'}
-                        {owner ? ` · ${owner.name}` : ''}
-                      </small>
+                  <div className="faction-pick-head">
+                    <div className="row-inline">
+                      <FactionCrest faction={fId} size={42} />
+                      <div>
+                        <strong>{meta.nameRu}</strong>
+                        <small className="faction-meta-line">
+                          {meta.isMilitant && (
+                            <img
+                              src="/assets/ui/militant.svg"
+                              alt="Боевая"
+                              width={12}
+                              height={12}
+                              className="militant-sword-svg"
+                            />
+                          )}
+                          <span>{meta.isMilitant ? 'Боевая' : 'Повстанческая'}</span>
+                          <span>· Охват {meta.reach}</span>
+                        </small>
+                      </div>
                     </div>
+                    <MeepleIcon faction={fId} size={26} />
                   </div>
                   <p>{meta.summaryRu}</p>
+                  {owner && (
+                    <span className="faction-owner-tag">
+                      {isMine ? `Ваш выбор (${owner.name})` : `Занято: ${owner.name}`}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -363,14 +455,15 @@ export function RoomLobbyView({
             onSend({ type: 'START_MATCH' });
           }}
         >
-          {state.players.length < 2
-            ? 'Ждём подключения минимум 2-го игрока...'
-            : '⚔ Начать лесную войну'}
+          <UiIcon name="swords" size={18} />
+          <span>
+            {state.players.length < 2
+              ? 'Ожидание минимум второго игрока за столом'
+              : 'Начать партию'}
+          </span>
         </button>
       ) : (
-        <div className="waiting-box">
-          Ждём, пока хост запустит партию...
-        </div>
+        <div className="waiting-box">Ожидаем, пока хост начнёт партию...</div>
       )}
     </main>
   );

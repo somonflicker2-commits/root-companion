@@ -1,6 +1,6 @@
-import { type ReactElement, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactElement, useEffect, useState } from 'react';
 import { FACTIONS, ITEM_NAMES_RU, MAP_META, PHASE_NAMES_RU, SUIT_NAMES_RU } from '../../shared/constants';
-import { FactionCrest, ItemGlyph } from '../icons';
+import { BattleDieFace, FactionCrest, ItemSprite, MeepleIcon, UiIcon } from '../icons';
 import { useRoomConnection } from '../useRoomConnection';
 import { FactionDashboard } from './FactionDashboard';
 import { WoodlandMap } from './WoodlandMap';
@@ -36,17 +36,23 @@ export function TableTvView(): ReactElement {
 
   if (!conn.gameState) {
     return (
-      <main className="tv-Picker">
-        <div className="hero-card wide">
-          <div className="hero-badge">БОЛЬШОЙ ЭКРАН СТОЛА · ПК / ТЕЛЕВИЗОР</div>
-          <h1>Root — Экран игрового стола</h1>
-          <p>
-            Выведи этот экран на монитор или телевизор в комнате: здесь отображаются большая карта леса, кубики сражений, трек очков 0–30 ПО и QR-код входа без засветки чужих карт в руке.
-          </p>
+      <main className="home-entry">
+        <div className="rulebook-box entry-sheet wide">
+          <div className="brand-lockup">
+            <img
+              src="/assets/ui/logo.png"
+              alt="Root — Лесная война"
+              width={230}
+              height={95}
+              className="root-logo-img"
+              draggable={false}
+            />
+            <h1>Общий экран игрового стола</h1>
+          </div>
 
           {serverInfo && serverInfo.activeRooms.length > 0 && (
             <div className="active-rooms-list">
-              <strong>Активные комнаты в локальной сети:</strong>
+              <strong>Открытые комнаты в сети Wi-Fi:</strong>
               <div className="row-inline">
                 {serverInfo.activeRooms.map((code) => (
                   <button
@@ -63,7 +69,7 @@ export function TableTvView(): ReactElement {
                       })
                     }
                   >
-                    Подключить экран к комнате {code}
+                    Открыть стол {code}
                   </button>
                 ))}
               </div>
@@ -87,12 +93,13 @@ export function TableTvView(): ReactElement {
             <input
               type="text"
               maxLength={6}
-              placeholder="Код комнаты (4 знака)"
+              placeholder="Код стола (4 знака)"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value.toUpperCase())}
+              aria-label="Код стола"
             />
             <button type="submit" className="secondary-btn">
-              Открыть стол
+              Подключить
             </button>
           </form>
 
@@ -100,10 +107,10 @@ export function TableTvView(): ReactElement {
             <div className="qr-invite-card">
               <div className="qr-box" dangerouslySetInnerHTML={{ __html: serverInfo.qrSvg }} />
               <div className="qr-invite-info">
-                <strong>Адрес входа для телефонов по Wi-Fi:</strong>
+                <strong>Адрес для телефонов игроков:</strong>
                 <code className="lan-url-pill">{serverInfo.urls[0]}</code>
                 <a className="ghost-btn" href="/">
-                  ← Перейти в режим игрока
+                  ‹ Перейти в экран игрока
                 </a>
               </div>
             </div>
@@ -117,81 +124,61 @@ export function TableTvView(): ReactElement {
 
   return (
     <div className="tv-shell">
-      {/* Top 0..30 VP Race Track */}
-      <header className="tv-header">
-        <div className="tv-header-top">
-          <div className="tv-brand">
-            <strong>ROOT · {MAP_META[state.board.mapId].nameRu.toUpperCase()}</strong>
-            <span className="room-code-pill">КОМНАТА {state.roomCode}</span>
-          </div>
+      <header className="game-topbar tv-topbar">
+        <div className="row-inline">
+          <img
+            src="/assets/ui/logo.png"
+            alt="Root"
+            width={92}
+            height={38}
+            className="topbar-logo"
+            draggable={false}
+          />
+          <span className="room-code-pill">
+            {MAP_META[state.board.mapId].nameRu} · Стол <strong>{state.roomCode}</strong>
+          </span>
+        </div>
 
-          <div className="tv-race-track">
-            {state.players.map((p) => {
-              const f = p.faction;
-              const active = f !== null && state.activeFaction === f;
-              return (
-                <div
-                  key={p.playerId}
-                  className={active ? 'tv-player-pill active' : 'tv-player-pill'}
-                  style={
-                    f ? ({ '--f-color': FACTIONS[f].color } as React.CSSProperties) : undefined
-                  }
-                >
-                  {f && <FactionCrest faction={f} size={32} />}
-                  <div>
-                    <strong>
-                      {p.name} ·{' '}
-                      {p.dominanceSuit
-                        ? `Превосходство (${SUIT_NAMES_RU[p.dominanceSuit]})`
-                        : p.coalitionWith
-                          ? `Коалиция (${FACTIONS[p.coalitionWith].shortRu})`
-                          : `${p.score} / 30 ПО`}
-                    </strong>
-                    <small>
-                      {f ? FACTIONS[f].nameRu : 'Выбор фракции'} · 🃏{p.hand.length}{' '}
-                      {p.craftedItems.map((it) => ItemGlyph({ item: it })).join('')}
-                    </small>
-                  </div>
+        <div className="tv-race-track">
+          {state.players.map((p) => {
+            const f = p.faction;
+            const active = f !== null && state.activeFaction === f;
+            return (
+              <div
+                key={p.playerId}
+                className={active ? 'tv-player-pill active' : 'tv-player-pill'}
+                style={
+                  f ? ({ '--f-color': FACTIONS[f].color } as CSSProperties) : undefined
+                }
+              >
+                {f && <FactionCrest faction={f} size={30} />}
+                <div>
+                  <strong>
+                    {p.name} ·{' '}
+                    {p.dominanceSuit
+                      ? `Превосходство (${SUIT_NAMES_RU[p.dominanceSuit]})`
+                      : p.coalitionWith
+                        ? `Коалиция (${FACTIONS[p.coalitionWith].shortRu})`
+                        : `${p.score} / 30 ПО`}
+                  </strong>
+                  <small className="row-inline-tight">
+                    <span>{f ? FACTIONS[f].nameRu : 'Лобби'}</span>
+                    <span>·</span>
+                    <UiIcon name="cards" size={13} />
+                    <span>{p.hand.length}</span>
+                    {p.craftedItems.map((it, idx) => (
+                      <ItemSprite key={`${it}_${idx}`} item={it} size={16} />
+                    ))}
+                  </small>
                 </div>
-              );
-            })}
-          </div>
-
-          <button type="button" className="ghost-btn" onClick={conn.leaveRoomLocal}>
-            Сменить комнату
-          </button>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="tv-vp-ruler" aria-label="Шкала победных очков от 0 до 30">
-          <div className="tv-vp-ticks">
-            {[0, 5, 10, 15, 20, 25, 30].map((tick) => (
-              <span key={tick} className={tick === 30 ? 'tv-tick win' : 'tv-tick'}>
-                {tick === 30 ? '🏆 30' : tick}
-              </span>
-            ))}
-          </div>
-          <div className="tv-vp-rail">
-            {state.players.map((p, idx) => {
-              const f = p.faction;
-              if (!f || p.dominanceSuit || p.coalitionWith) return null;
-              const pct = Math.min(100, Math.max(0, (p.score / 30) * 100));
-              return (
-                <span
-                  key={p.playerId}
-                  className="tv-vp-marker"
-                  style={{
-                    insetInlineStart: `${pct}%`,
-                    backgroundColor: FACTIONS[f].color,
-                    zIndex: 5 + idx,
-                  }}
-                  title={`${FACTIONS[f].nameRu}: ${p.score} ПО`}
-                >
-                  {FACTIONS[f].shortRu[0]} · {p.score}
-                </span>
-              );
-            })}
-          </div>
-        </div>
+        <button type="button" className="ghost-btn" onClick={conn.leaveRoomLocal}>
+          Сменить стол
+        </button>
       </header>
 
       <div className="tv-grid">
@@ -207,17 +194,21 @@ export function TableTvView(): ReactElement {
 
         <aside className="tv-sidebar">
           {state.status === 'finished' ? (
-            <div className="victory-banner">
-              <h2>🏆 ПОБЕДА!</h2>
+            <div className="rulebook-box victory-banner">
+              <div className="row-inline">
+                <UiIcon name="crown" size={24} />
+                <h2>Победа в партии</h2>
+              </div>
               <p>{state.victoryReasonRu}</p>
             </div>
           ) : (
             <div className={`phase-banner phase-${state.phase}`}>
-              <div>
+              <div className="phase-title-group">
                 <span className="phase-tag">{PHASE_NAMES_RU[state.phase]}</span>
+                {state.activeFaction && <MeepleIcon faction={state.activeFaction} size={22} />}
                 <strong>
                   {state.status === 'lobby'
-                    ? 'Сбор игроков в лобби...'
+                    ? 'Сбор игроков в лобби'
                     : state.activeFaction
                       ? `Ход ${state.turn} · ${FACTIONS[state.activeFaction].nameRu}`
                       : 'Продвинутая подготовка (ADSET)'}
@@ -227,44 +218,55 @@ export function TableTvView(): ReactElement {
           )}
 
           {state.battle && (
-            <div className="battle-banner">
-              <strong>
-                ⚔ Сражение на поляне №{state.battle.clearingId}:{' '}
-                {FACTIONS[state.battle.attacker].shortRu} против {FACTIONS[state.battle.defender].shortRu}
-              </strong>
+            <div className="rulebook-box battle-banner">
+              <div className="row-inline">
+                <UiIcon name="swords" size={18} />
+                <strong>
+                  Поляна №{state.battle.clearingId}:{' '}
+                  {FACTIONS[state.battle.attacker].shortRu} против {FACTIONS[state.battle.defender].shortRu}
+                </strong>
+              </div>
               {state.battle.rolledDice ? (
                 <div className="dice-showcase">
-                  <span className="wood-die">{state.battle.rolledDice[0]}</span>
-                  <span className="wood-die">{state.battle.rolledDice[1]}</span>
+                  <BattleDieFace value={state.battle.rolledDice[0] as 0 | 1 | 2 | 3} />
+                  <BattleDieFace value={state.battle.rolledDice[1] as 0 | 1 | 2 | 3} />
                 </div>
               ) : (
-                <small>Ожидание ответа защитника перед броском кубов...</small>
+                <small>Окно ответа защитника перед броском кубиков...</small>
               )}
             </div>
           )}
 
           {state.activeFaction && (
-            <div className="lobby-card">
-              <h3>Активный планшет: {FACTIONS[state.activeFaction].nameRu}</h3>
+            <div
+              className="rulebook-box inspected-faction-panel"
+              style={{ '--f-color': FACTIONS[state.activeFaction].color } as CSSProperties}
+            >
+              <div className="rule-card-head">
+                <strong>Планшет: {FACTIONS[state.activeFaction].nameRu}</strong>
+              </div>
               <FactionDashboard state={state} faction={state.activeFaction} />
             </div>
           )}
 
-          {/* Shared Item Supply */}
-          <div className="lobby-card">
-            <h3>Запас предметов для ремесла</h3>
+          <div className="rulebook-box">
+            <div className="rule-card-head">
+              <strong>Запас ремесла на поле</strong>
+            </div>
             <div className="stat-chips">
               {(Object.keys(state.itemSupply) as Array<keyof typeof state.itemSupply>).map((it) => (
-                <span key={it}>
-                  {ItemGlyph({ item: it })} {ITEM_NAMES_RU[it]}: <b>{state.itemSupply[it]}</b>
+                <span key={it} className="row-inline-tight">
+                  <ItemSprite item={it} size={20} />
+                  <span>{ITEM_NAMES_RU[it]}: <b>{state.itemSupply[it]}</b></span>
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Live Chronicle */}
-          <div className="lobby-card tv-log">
-            <h3>Хроника леса</h3>
+          <div className="rulebook-box tv-log">
+            <div className="rule-card-head">
+              <strong>Хроника леса</strong>
+            </div>
             <div className="log-entries">
               {state.log.slice(0, 10).map((entry) => (
                 <p key={entry.id}>
@@ -274,9 +276,8 @@ export function TableTvView(): ReactElement {
             </div>
           </div>
 
-          {/* QR Join Widget */}
           {conn.lanInfo?.qrSvgByRoom && (
-            <div className="tv-qr-footer">
+            <div className="rulebook-box tv-qr-footer">
               <div className="qr-mini" dangerouslySetInnerHTML={{ __html: conn.lanInfo.qrSvgByRoom }} />
               <div>
                 <strong>Вход с телефона (Wi-Fi)</strong>

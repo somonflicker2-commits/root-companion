@@ -2,6 +2,7 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { FACTIONS } from '../../shared/constants';
 import type { ActionChoice, GameCommand, GameState } from '../../shared/types';
 import { playDiceClatter, playWoodenTap } from '../audio';
+import { BattleDieFace, FactionCrest, UiIcon } from '../icons';
 import { ModalDialog } from './ModalDialog';
 
 export function ActionCenter({
@@ -69,27 +70,31 @@ export function ActionCenter({
   };
 
   return (
-    <section className="action-center" aria-label="Доступные действия">
-      {/* Active Battle Showcase */}
+    <section className="rulebook-box action-center" aria-label="Доступные действия">
       {state.battle && (
         <div className="battle-banner">
           <div className="battle-vs-row">
-            <strong>
-              ⚔ Бой на поляне №{state.battle.clearingId}:{' '}
-              {FACTIONS[state.battle.attacker].shortRu} → {FACTIONS[state.battle.defender].shortRu}
-            </strong>
+            <div className="row-inline">
+              <UiIcon name="swords" size={18} />
+              <FactionCrest faction={state.battle.attacker} size={26} />
+              <strong>
+                Поляна №{state.battle.clearingId}:{' '}
+                {FACTIONS[state.battle.attacker].shortRu} против {FACTIONS[state.battle.defender].shortRu}
+              </strong>
+              <FactionCrest faction={state.battle.defender} size={26} />
+            </div>
             {state.battle.stage === 'defender_ambush_window' && (
-              <span className="bluff-timer">Окно ответа защитника · {ambushCountdown}с</span>
+              <span className="bluff-timer">Окно засады · {ambushCountdown} с</span>
             )}
           </div>
           {state.battle.rolledDice && (
             <div className="dice-showcase">
-              <span className="wood-die">{state.battle.rolledDice[0]}</span>
-              <span className="wood-die">{state.battle.rolledDice[1]}</span>
+              <BattleDieFace value={state.battle.rolledDice[0] as 0 | 1 | 2 | 3} />
+              <BattleDieFace value={state.battle.rolledDice[1] as 0 | 1 | 2 | 3} />
               <small>
                 {state.battle.defender === 'alliance'
-                  ? 'Партизанская война: старший кубик у Союза!'
-                  : 'Старший у атаки · младший у защиты'}
+                  ? 'Партизанская война (§ 8.2.2): старший кубик забирает Лесной союз'
+                  : 'Старший результат — атака · младший — защита (§ 4.3.2)'}
               </small>
             </div>
           )}
@@ -101,7 +106,7 @@ export function ActionCenter({
           {state.status === 'setup'
             ? 'Подготовка к партии (ADSET)'
             : actions.length > 0
-              ? 'Твои действия'
+              ? 'Доступные действия'
               : `Ходит: ${state.activeFaction ? FACTIONS[state.activeFaction].nameRu : 'Ожидание'}`}
         </strong>
 
@@ -112,7 +117,8 @@ export function ActionCenter({
               className="filter-pill"
               onClick={onClearClearingFilter}
             >
-              Поляна №{selectedClearingId} ✕
+              <span>Поляна №{selectedClearingId}</span>
+              <UiIcon name="close" size={13} />
             </button>
           )}
           {blockedActions.length > 0 && (
@@ -131,7 +137,7 @@ export function ActionCenter({
         <div className="waiting-box">
           {state.battle ? (
             <p>
-              Ждём решения игрока{' '}
+              Ожидаем решения фракции{' '}
               <b>
                 {FACTIONS[
                   state.battle.stage === 'defender_ambush_window' ||
@@ -146,13 +152,13 @@ export function ActionCenter({
             <p>Ожидание реакции соперника на сработавшее событие...</p>
           ) : selectedClearingId !== null ? (
             <p>
-              На поляне №{selectedClearingId} сейчас нет доступных действий. Нажми «Почему нельзя?» или сбрось фильтр поляны.
+              На поляне №{selectedClearingId} сейчас нет доступных действий. Нажмите «Почему нельзя?» или сбросьте фильтр поляны.
             </p>
           ) : (
             <p>
-              Сейчас ходит{' '}
+              Сейчас действует{' '}
               <b>{state.activeFaction ? FACTIONS[state.activeFaction].nameRu : 'другой игрок'}</b>.
-              Ты можешь изучать карту, проверять правление полян и планировать свой ход.
+              Вы можете осматривать карту, планшеты фракций и Законы леса.
             </p>
           )}
         </div>
@@ -171,15 +177,15 @@ export function ActionCenter({
                 <span className="act-title">{act.label}</span>
                 {act.sublabel && <small className="act-sub">{act.sublabel}</small>}
                 {!act.legal && (
-                  <small className="act-blocked-reason">🔒 {act.explanation.summary}</small>
+                  <small className="act-blocked-reason">Недоступно: {act.explanation.summary}</small>
                 )}
               </button>
               <button
                 type="button"
                 className="nuance-btn"
                 onClick={() => setExplainedAction(act)}
-                aria-label={`Нюансы правила: ${act.label}`}
-                title="Почему так / нюансы правила"
+                aria-label={`Статья Законов леса: ${act.label}`}
+                title="Открыть статью Законов леса"
               >
                 ?
               </button>
@@ -190,7 +196,7 @@ export function ActionCenter({
 
       <ModalDialog
         open={explainedAction !== null}
-        title="Нюанс правил и проверка поля"
+        title="Статья Законов леса"
         onClose={() => setExplainedAction(null)}
       >
         {explainedAction && (
@@ -201,7 +207,7 @@ export function ActionCenter({
                 <span className="law-pill">Законы леса · § {explainedAction.explanation.lawRef}</span>
               </div>
               <p className={explainedAction.legal ? 'status-ok' : 'status-blocked'}>
-                {explainedAction.legal ? '✓ Доступно сейчас: ' : '✕ Почему нельзя: '}
+                {explainedAction.legal ? 'Разрешено: ' : 'Запрещено правилом: '}
                 <b>{explainedAction.explanation.summary}</b>
               </p>
               <p>{explainedAction.explanation.details}</p>
@@ -216,7 +222,7 @@ export function ActionCenter({
                   triggerAction(chosen);
                 }}
               >
-                Выполнить это действие
+                Выполнить действие
               </button>
             )}
           </div>
