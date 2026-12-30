@@ -1,0 +1,17 @@
+{
+  "name": "Root — Лесная война",
+  "short_name": "Root LAN",
+  "description": "Сетевая игра по локальной сети и синхронизация физической карты для настольной игры Root",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171917",
+  "theme_color": "#171917",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
